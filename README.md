@@ -4,6 +4,7 @@ Services Manager explique les services Windows simplement et permet de désactiv
 
 - Page publique : https://helloptimizer.fr/download/ServiceManager
 - Fiche détaillée : https://helloptimizer.fr/software/pack-details-2
+- Version publiée : [Release v4.0.0](https://github.com/HellOptimizer/services-manager/releases/tag/v4.0.0), exécutable identique à celui du site (voir `VERIFIER.md`)
 
 ## Utilisation
 
