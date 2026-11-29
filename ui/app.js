@@ -3,7 +3,8 @@
 
 const $ = (s, root = document) => root.querySelector(s);
 const api = () => window.pywebview.api;
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } [c]));
 const nb = (s) => String(s ?? "").replace(/ ([:;!?»])/g, " $1").replace(/« /g, "« ");
 const plural = (n, s = "s") => (n > 1 ? s : "");
 const icon = (id, cls = "") => `<svg class="${cls}"><use href="#${id}"/></svg>`;
@@ -11,9 +12,26 @@ const DISABLED = 4;
 const PAGE_SIZE = 80;
 
 const S = {
-  ready: false, page: "home", admin: true, cats: [], entries: [], byName: {}, services: {}, list: [],
-  backup: { entries: [] }, history: [], lastSeq: 0, busy: new Set(), errors: {}, notes: {},
-  openDetails: new Set(), openSvc: null, query: "", filter: "all", shown: PAGE_SIZE, working: false,
+  ready: false,
+  page: "home",
+  admin: true,
+  cats: [],
+  entries: [],
+  byName: {},
+  services: {},
+  list: [],
+  backup: { entries: [] },
+  history: [],
+  lastSeq: 0,
+  busy: new Set(),
+  errors: {},
+  notes: {},
+  openDetails: new Set(),
+  openSvc: null,
+  query: "",
+  filter: "all",
+  shown: PAGE_SIZE,
+  working: false,
 };
 
 /* ================================================================ démarrage */
@@ -22,7 +40,10 @@ window.addEventListener("pywebviewready", boot);
 async function boot() {
   const st = await api().init();
   document.documentElement.dataset.theme = st.theme;
-  S.admin = st.admin; S.cats = st.categories; S.entries = st.entries; S.backup = st.backup;
+  S.admin = st.admin;
+  S.cats = st.categories;
+  S.entries = st.entries;
+  S.backup = st.backup;
   S.entries.forEach((e) => (S.byName[e.name.toLowerCase()] = e));
   S.history = st.history || [];
   S.lastSeq = S.history.reduce((m, e) => Math.max(m, e.seq || 0), 0);
@@ -80,14 +101,22 @@ function onEvent(e) {
         toast(e.error, "error");
       } else {
         delete S.errors[key];
-        if (e.note) S.notes[key] = e.note; else delete S.notes[key];
+        if (e.note) S.notes[key] = e.note;
+        else delete S.notes[key];
       }
       render(true);
       break;
     }
-    case "backup": S.backup = e; render(true); break;
-    case "job": onJob(e); break;
-    case "result": onResult(e); break;
+    case "backup":
+      S.backup = e;
+      render(true);
+      break;
+    case "job":
+      onJob(e);
+      break;
+    case "result":
+      onResult(e);
+      break;
     case "log":
       if (e.seq && e.seq <= S.lastSeq) break;
       S.lastSeq = Math.max(S.lastSeq, e.seq || 0);
@@ -95,7 +124,9 @@ function onEvent(e) {
       if (S.history.length > 300) S.history.shift();
       if (S.page === "backup") render(true);
       break;
-    case "toast": toast(e.text, e.level === "error" ? "error" : "info"); break;
+    case "toast":
+      toast(e.text, e.level === "error" ? "error" : "info");
+      break;
   }
 }
 
@@ -124,10 +155,10 @@ function render(soft = false) {
     return;
   }
   const cat = S.cats.find((c) => c.id === S.page);
-  const body = cat ? pageCategory(cat)
-    : S.page === "all" ? pageAll()
-    : S.page === "backup" ? pageBackup()
-    : pageHome();
+  const body = cat ? pageCategory(cat) :
+    S.page === "all" ? pageAll() :
+    S.page === "backup" ? pageBackup() :
+    pageHome();
   const scroll = $("#content").scrollTop;
   $("#page").innerHTML = banners() + body;
   if (soft) $("#content").scrollTop = scroll;
@@ -135,7 +166,10 @@ function render(soft = false) {
 }
 
 function renderNav() {
-  const items = [["home", "Accueil", "i-home"], ["§", "Services expliqués"]];
+  const items = [
+    ["home", "Accueil", "i-home"],
+    ["§", "Services expliqués"]
+  ];
   for (const c of S.cats) items.push([c.id, c.short || c.name, c.icon]);
   items.push(["§", "Outils"], ["all", "Tous les services", "i-list"], ["backup", "Sauvegarde", "i-shield"]);
   $("#nav").innerHTML = items.map(([id, name, ic]) => {
@@ -159,7 +193,8 @@ function banners() {
 
 function stateHtml(s) {
   if (!s) return `<span class="state">Absent de ce PC</span>`;
-  const labels = { running: "En cours", stopped: "Arrêté", starting: "Démarrage…", stopping: "Arrêt…", paused: "En pause" };
+  const labels = { running: "En cours", stopped: "Arrêté", starting: "Démarrage…", stopping: "Arrêt…",
+    paused: "En pause" };
   return `<span class="state ${esc(s.state)}"><i></i>${labels[s.state] || "Inconnu"}</span>`;
 }
 
@@ -170,21 +205,24 @@ function pageHome() {
   const total = S.list.length;
   const running = S.list.filter((s) => s.state === "running").length;
   const saved = S.backup.entries.length;
-  const stats = S.ready
-    ? `<div class="stats"><span><b>${here.length}</b>services expliqués présents sur ce PC</span><span><b>${off}</b>désactivé${plural(off)}</span>
-       <span><b>${saved}</b>modifié${plural(saved)} par Services Manager</span></div>`
-    : `<div class="stats"><span>Lecture des services…</span></div>`;
+  const stats = S.ready ?
+    `<div class="stats"><span><b>${here.length}</b>services expliqués présents sur ce PC</span><span><b>${off}</b>désactivé${plural(off)}</span>
+       <span><b>${saved}</b>modifié${plural(saved)} par Services Manager</span></div>` :
+    `<div class="stats"><span>Lecture des services…</span></div>`;
   const cats = S.cats.map((c) => {
     const list = present(S.entries.filter((e) => e.category === c.id));
     const n = list.filter((e) => isDisabled(svcOf(e))).length;
-    const side = !S.ready ? "" : n ? `${n} désactivé${plural(n)} sur ${list.length}` : `${list.length} service${plural(list.length)}`;
+    const side = !S.ready ? "" : n ? `${n} désactivé${plural(n)} sur ${list.length}` :
+      `${list.length} service${plural(list.length)}`;
     return `<div class="row clickable" data-go="${c.id}"><div class="row-icon">${icon(c.icon)}</div>
       <div class="row-main"><div class="row-title">${esc(c.name)}</div><div class="row-desc">${esc(nb(c.subtitle))}</div></div>
       <div class="row-side"><span class="size">${side}</span>${icon("i-chevron", "go")}</div></div>`;
   }).join("");
   const tiles = [
     ["all", "i-list", "Tous les services", S.ready ? `${running} en cours sur ${total}` : "Lecture…", "Rechercher"],
-    ["backup", "i-shield", "Sauvegarde", saved ? `${saved} modification${plural(saved)} à rétablir si besoin` : "Aucune modification", "Voir"],
+    ["backup", "i-shield", "Sauvegarde", saved ? `${saved} modification${plural(saved)} à rétablir si besoin` :
+      "Aucune modification", "Voir"
+    ],
     ["console", "i-gear", "Console Windows", "La console Services de Windows", "Ouvrir"],
   ];
   return `<div class="page-head"><h1>Bienvenue</h1><p>Chaque service est expliqué : à quoi il sert, ce que vous perdez si vous le désactivez, et dans quel cas c'est sans regret.</p></div>
@@ -206,9 +244,12 @@ function pageCategory(cat) {
   let html = `<div class="page-head"><h1>${esc(cat.name)}</h1><p>${esc(nb(cat.subtitle))}</p></div>
     <div class="legend"><span><span class="tag safe">Sans risque</span>aucun effet si vous n'utilisez pas la fonction</span>
       <span><span class="tag careful">À vérifier</span>lisez ce que vous perdez avant de désactiver</span></div>`;
-  html += `<div class="group">${list.map(rowEntry).join("") || `<div class="empty">Aucun de ces services n'existe sur ce PC.</div>`}</div>`;
-  if (S.ready && missing) html += `<p class="hint">${missing} service${plural(missing)} de cette catégorie n'existe${missing > 1 ? "nt" : ""} pas sur ce PC.</p>`;
-  html += `<p class="hint">Interrupteur activé : le service fonctionne normalement. Désactivé : il ne démarre plus, même au démarrage de Windows. Le réglage d'origine est sauvegardé et se rétablit en réactivant l'interrupteur.</p>`;
+  html +=
+    `<div class="group">${list.map(rowEntry).join("") || `<div class="empty">Aucun de ces services n'existe sur ce PC.</div>`}</div>`;
+  if (S.ready && missing) html +=
+    `<p class="hint">${missing} service${plural(missing)} de cette catégorie n'existe${missing > 1 ? "nt" : ""} pas sur ce PC.</p>`;
+  html +=
+    `<p class="hint">Interrupteur activé : le service fonctionne normalement. Désactivé : il ne démarre plus, même au démarrage de Windows. Le réglage d'origine est sauvegardé et se rétablit en réactivant l'interrupteur.</p>`;
   return html;
 }
 
@@ -218,11 +259,15 @@ function rowEntry(e) {
   const on = s ? !isDisabled(s) : false;
   const busy = S.busy.has(key);
   const lock = !S.admin;
-  const meta = [stateHtml(s), s ? `<span${isDisabled(s) ? ` class="off"` : ""}>Démarrage : ${esc(s.startLabel)}</span>` : ""];
+  const meta = [stateHtml(s), s ?
+    `<span${isDisabled(s) ? ` class="off"` : ""}>Démarrage : ${esc(s.startLabel)}</span>` : ""
+  ];
   if (s && s.saved) meta.push(`<span class="tag saved">${icon("i-undo")}Modifié par Services Manager</span>`);
   if (S.notes[key]) meta.push(`<span class="partial">${icon("i-info")}${esc(nb(S.notes[key]))}</span>`);
   if (S.errors[key]) meta.push(`<span class="error">${icon("i-warning")}${esc(nb(S.errors[key]))}</span>`);
-  meta.push(`<button class="linkish" data-details="${esc(key)}">${S.openDetails.has(key) ? "Masquer les détails" : "Détails"}</button>`);
+  meta.push(
+    `<button class="linkish" data-details="${esc(key)}">${S.openDetails.has(key) ? "Masquer les détails" : "Détails"}</button>`
+    );
   const saved = S.backup.entries.find((b) => b.name.toLowerCase() === key);
   const details = S.openDetails.has(key) && s ? `<div class="details"><dl class="facts">
       <dt>Nom Windows</dt><dd><code>${esc(s.name)}</code> · ${esc(s.display)}</dd>
@@ -258,7 +303,8 @@ function pageAll() {
 function filtered() {
   const q = S.query.trim().toLowerCase();
   const words = q ? q.split(/\s+/) : [];
-  const test = { all: () => true, running: (s) => s.state === "running", stopped: (s) => s.state !== "running" && !isDisabled(s), disabled: isDisabled };
+  const test = { all: () => true, running: (s) => s.state === "running", stopped: (s) => s.state !== "running" && !
+      isDisabled(s), disabled: isDisabled };
   const base = S.list.filter((s) => !words.length || words.every((w) =>
     (s.display + " " + s.name + " " + s.description).toLowerCase().includes(w)));
   return { base, list: base.filter(test[S.filter] || test.all) };
@@ -267,18 +313,27 @@ function filtered() {
 function updateAllList() {
   const { base, list } = filtered();
   const counts = {
-    all: base.length, running: base.filter((s) => s.state === "running").length,
-    stopped: base.filter((s) => s.state !== "running" && !isDisabled(s)).length, disabled: base.filter(isDisabled).length,
+    all: base.length,
+    running: base.filter((s) => s.state === "running").length,
+    stopped: base.filter((s) => s.state !== "running" && !isDisabled(s)).length,
+    disabled: base.filter(isDisabled).length,
   };
-  $("#chips").innerHTML = [["all", "Tous"], ["running", "En cours"], ["stopped", "Arrêtés"], ["disabled", "Désactivés"]].map(([id, label]) =>
-    `<button class="chip${S.filter === id ? " on" : ""}" data-filter="${id}">${label}<small>${S.ready ? counts[id] : ""}</small></button>`).join("");
-  $("#countLine").textContent = !S.ready ? "Lecture des services…"
-    : `${list.length} service${plural(list.length)}${S.query ? ` pour « ${S.query.trim()} »` : ""}`;
+  $("#chips").innerHTML = [
+    ["all", "Tous"],
+    ["running", "En cours"],
+    ["stopped", "Arrêtés"],
+    ["disabled", "Désactivés"]
+  ].map(([id, label]) =>
+    `<button class="chip${S.filter === id ? " on" : ""}" data-filter="${id}">${label}<small>${S.ready ? counts[id] : ""}</small></button>`
+    ).join("");
+  $("#countLine").textContent = !S.ready ? "Lecture des services…" :
+    `${list.length} service${plural(list.length)}${S.query ? ` pour « ${S.query.trim()} »` : ""}`;
   const shown = list.slice(0, S.shown);
-  $("#svcList").innerHTML = shown.map(rowService).join("")
-    || `<div class="empty">${S.ready ? "Aucun service ne correspond." : `<span class="spin"></span>`}</div>`;
-  $("#moreWrap").innerHTML = list.length > shown.length
-    ? `<button class="btn secondary small more" data-action="more">Afficher ${Math.min(PAGE_SIZE, list.length - shown.length)} de plus (${list.length - shown.length} restants)</button>` : "";
+  $("#svcList").innerHTML = shown.map(rowService).join("") ||
+    `<div class="empty">${S.ready ? "Aucun service ne correspond." : `<span class="spin"></span>`}</div>`;
+  $("#moreWrap").innerHTML = list.length > shown.length ?
+    `<button class="btn secondary small more" data-action="more">Afficher ${Math.min(PAGE_SIZE, list.length - shown.length)} de plus (${list.length - shown.length} restants)</button>` :
+    "";
 }
 
 function rowService(s) {
@@ -288,11 +343,12 @@ function rowService(s) {
   let panel = "";
   if (open) {
     const entry = S.byName[key];
-    const blocked = s.protected ? "Indispensable à Windows : Services Manager n'y touche pas."
-      : !S.admin ? "Droits administrateur requis." : s.user ? "Service lancé pour chaque session : géré par Windows." : "";
+    const blocked = s.protected ? "Indispensable à Windows : Services Manager n'y touche pas." :
+      !S.admin ? "Droits administrateur requis." : s.user ? "Service lancé pour chaque session : géré par Windows." :
+      "";
     const running = s.state === "running";
-    const actions = blocked ? `<span class="note">${icon("i-lock")}${esc(blocked)}</span>`
-      : `${running ? `<button class="btn secondary small" data-control="stop" data-name="${esc(s.name)}" ${busy || !s.canStop ? "disabled" : ""}>${icon("i-stop")}Arrêter</button>
+    const actions = blocked ? `<span class="note">${icon("i-lock")}${esc(blocked)}</span>` :
+      `${running ? `<button class="btn secondary small" data-control="stop" data-name="${esc(s.name)}" ${busy || !s.canStop ? "disabled" : ""}>${icon("i-stop")}Arrêter</button>
           <button class="btn secondary small" data-control="restart" data-name="${esc(s.name)}" ${busy || !s.canStop ? "disabled" : ""}>${icon("i-restart")}Redémarrer</button>`
         : `<button class="btn secondary small" data-control="start" data-name="${esc(s.name)}" ${busy || isDisabled(s) ? "disabled" : ""}>${icon("i-play")}Démarrer</button>`}
          ${running && !s.canStop ? `<span class="note">${icon("i-info")}Ce service refuse d'être arrêté.</span>` : ""}
@@ -307,7 +363,8 @@ function rowService(s) {
         ${entry ? `<button class="btn ghost small" data-go="${entry.category}">${icon("i-info")}Voir l'explication</button>` : ""}</div>
       ${S.errors[key] ? `<div class="note" style="color:var(--red)">${esc(nb(S.errors[key]))}</div>` : ""}</div>`;
   }
-  const tag = s.protected ? `<span class="tag lock">${icon("i-lock")}Indispensable</span>` : S.byName[key] ? `<span class="tag saved">Expliqué</span>` : "";
+  const tag = s.protected ? `<span class="tag lock">${icon("i-lock")}Indispensable</span>` : S.byName[key] ?
+    `<span class="tag saved">Expliqué</span>` : "";
   return `<div class="svc${open ? " open" : ""}"><div class="row clickable" data-svc="${esc(key)}">
       <div class="row-main"><div class="row-title">${esc(s.display)}${tag}</div><div class="row-desc">${esc(s.name)}</div></div>
       <div class="row-side"><span class="start${isDisabled(s) ? " off" : ""}">${esc(s.startLabel)}</span>${busy ? `<span class="spin"></span>` : stateHtml(s)}${icon(open ? "i-chevron" : "i-chevron", "go")}</div></div>${panel}</div>`;
@@ -317,7 +374,8 @@ function rowService(s) {
 function pageBackup() {
   const entries = S.backup.entries;
   const n = entries.length;
-  let html = `<div class="page-head"><h1>Sauvegarde</h1><p>Avant de modifier un service, Services Manager enregistre son type de démarrage d'origine. Rétablissez-le à tout moment.</p></div>
+  let html =
+    `<div class="page-head"><h1>Sauvegarde</h1><p>Avant de modifier un service, Services Manager enregistre son type de démarrage d'origine. Rétablissez-le à tout moment.</p></div>
     <div class="status-card"><div class="big-icon">${icon("i-shield")}</div>
       <div class="text"><b>${n ? `${n} service${plural(n)} modifié${plural(n)}` : "Aucune modification en cours"}</b>
         <span>${n ? "Chaque réglage d'origine est conservé jusqu'à son rétablissement." : "Les services que vous désactiverez apparaîtront ici."}</span></div>
@@ -331,11 +389,13 @@ function pageBackup() {
         <div class="row-desc">D'origine : ${esc(b.label)}${b.running ? ", en cours d'exécution" : ""} · aujourd'hui : ${s ? esc(s.startLabel) : "absent"}</div></div>
         <div class="row-side"><button class="btn secondary small" data-restore="${esc(b.name)}" ${busy || !S.admin ? "disabled" : ""}>${icon("i-undo")}Rétablir</button></div></div>`;
     }).join("")}</div>`;
-    html += `<div class="section-title">Tout rétablir</div><div class="group"><div class="row"><div class="row-main">
+    html +=
+      `<div class="section-title">Tout rétablir</div><div class="group"><div class="row"><div class="row-main">
         <div class="row-title">Rétablir tous les réglages d'origine</div>
         <div class="row-desc">Remet chaque service modifié dans l'état où il était avant Services Manager.</div></div>
       <div class="row-side"><button class="btn danger" data-action="restore-all" ${S.admin ? "" : "disabled"}>${icon("i-undo")}Tout rétablir</button></div></div></div>`;
-    html += `<p class="hint">Le script de rétablissement (.cmd) fait la même chose sans Services Manager : clic droit, Exécuter en tant qu'administrateur.</p>`;
+    html +=
+      `<p class="hint">Le script de rétablissement (.cmd) fait la même chose sans Services Manager : clic droit, Exécuter en tant qu'administrateur.</p>`;
   }
   const log = S.history.slice().reverse().slice(0, 150);
   html += `<div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Historique
@@ -356,7 +416,8 @@ function onInput(ev) {
 }
 
 function onPageClick(ev) {
-  const el = ev.target.closest("[data-entry],[data-svc],[data-control],[data-restore],[data-filter],[data-go],[data-details],[data-action]");
+  const el = ev.target.closest(
+    "[data-entry],[data-svc],[data-control],[data-restore],[data-filter],[data-go],[data-details],[data-action]");
   if (!el || el.disabled) return;
   if (el.dataset.entry) return toggleEntry(el.dataset.entry);
   if (el.dataset.control) return control(el.dataset.name, el.dataset.control);
@@ -365,7 +426,8 @@ function onPageClick(ev) {
     return updateAllList();
   }
   if (el.dataset.restore) return restoreOne(el.dataset.restore);
-  if (el.dataset.filter) { S.filter = el.dataset.filter; S.shown = PAGE_SIZE; return updateAllList(); }
+  if (el.dataset.filter) { S.filter = el.dataset.filter;
+    S.shown = PAGE_SIZE; return updateAllList(); }
   if (el.dataset.go) return go(el.dataset.go);
   if (el.dataset.details) {
     const id = el.dataset.details;
@@ -373,9 +435,14 @@ function onPageClick(ev) {
     return render(true);
   }
   const actions = {
-    elevate, console: () => api().open_services_console(), logs: () => api().open_folder("logs"),
-    more: () => { S.shown += PAGE_SIZE; updateAllList(); },
-    script: exportScript, export: exportState, "restore-all": restoreAll,
+    elevate,
+    console: () => api().open_services_console(),
+    logs: () => api().open_folder("logs"),
+    more: () => { S.shown += PAGE_SIZE;
+      updateAllList(); },
+    script: exportScript,
+    export: exportState,
+    "restore-all": restoreAll,
   };
   const action = actions[el.dataset.action];
   if (action) action();
@@ -387,9 +454,16 @@ async function toggleEntry(key) {
   if (!s || S.busy.has(key) || !S.admin) return;
   const enable = isDisabled(s);
   if (!enable && e.level === "careful") {
-    const choice = await modal({ icon: "i-warning", color: "var(--amber)", title: `Désactiver « ${e.title} » ?`,
+    const choice = await modal({
+      icon: "i-warning",
+      color: "var(--amber)",
+      title: `Désactiver « ${e.title} » ?`,
       body: `<p><b style="color:var(--text)">Si vous le désactivez :</b> ${esc(nb(e.off))}</p><p style="margin-top:8px">Le réglage d'origine est sauvegardé : réactivez l'interrupteur pour revenir en arrière.</p>`,
-      actions: [["cancel", "Garder", "ghost"], ["ok", "Désactiver", "primary"]] });
+      actions: [
+        ["cancel", "Garder", "ghost"],
+        ["ok", "Désactiver", "primary"]
+      ]
+    });
     if (choice !== "ok") return;
   }
   S.busy.add(key);
@@ -405,9 +479,16 @@ async function control(name, action) {
   const s = S.services[key];
   if (action !== "start") {
     const verb = action === "stop" ? "Arrêter" : "Redémarrer";
-    const choice = await modal({ icon: action === "stop" ? "i-stop" : "i-restart", color: "var(--amber)", title: `${verb} « ${s ? s.display : name} » ?`,
+    const choice = await modal({
+      icon: action === "stop" ? "i-stop" : "i-restart",
+      color: "var(--amber)",
+      title: `${verb} « ${s ? s.display : name} » ?`,
       body: `<p>Les applications qui utilisent ce service peuvent cesser de fonctionner jusqu'à son redémarrage. Son type de démarrage ne change pas : il redémarrera avec Windows s'il est automatique.</p>`,
-      actions: [["cancel", "Annuler", "ghost"], ["ok", verb, "primary"]] });
+      actions: [
+        ["cancel", "Annuler", "ghost"],
+        ["ok", verb, "primary"]
+      ]
+    });
     if (choice !== "ok") return;
   }
   S.busy.add(key);
@@ -424,15 +505,24 @@ function restoreOne(name) {
 
 async function restoreAll() {
   const n = S.backup.entries.length;
-  const choice = await modal({ icon: "i-undo", color: "var(--red)", title: "Tout rétablir ?",
+  const choice = await modal({
+    icon: "i-undo",
+    color: "var(--red)",
+    title: "Tout rétablir ?",
     body: `<p>Les ${n} service${plural(n)} modifié${plural(n)} reviendr${n > 1 ? "ont" : "a"} à leur réglage d'origine.</p>`,
-    actions: [["cancel", "Annuler", "ghost"], ["ok", "Tout rétablir", "primary"]] });
+    actions: [
+      ["cancel", "Annuler", "ghost"],
+      ["ok", "Tout rétablir", "primary"]
+    ]
+  });
   if (choice === "ok") api().restore_all();
 }
 
 async function exportScript() {
   const res = await api().export_script();
-  if (res.ok) toast(`Script enregistré (${res.count} service${plural(res.count)}). Exécutez-le en administrateur pour tout rétablir, même sans Services Manager.`);
+  if (res.ok) toast(
+    `Script enregistré (${res.count} service${plural(res.count)}). Exécutez-le en administrateur pour tout rétablir, même sans Services Manager.`
+    );
   else if (!res.cancelled) toast(res.error, "error");
 }
 
@@ -455,7 +545,8 @@ function onJob(e) {
     overlay.classList.remove("hidden");
     $("#overlayLabel").textContent = e.label;
     $("#overlayDetail").textContent = e.detail || "";
-    if (e.state === "start") { $("#overlayBar").style.width = "0"; $("#overlayStep").textContent = ""; }
+    if (e.state === "start") { $("#overlayBar").style.width = "0";
+      $("#overlayStep").textContent = ""; }
   } else if (e.state === "progress") {
     $("#overlayBar").style.width = Math.round((100 * e.value) / Math.max(1, e.total)) + "%";
     $("#overlayStep").textContent = e.text || "";
@@ -469,7 +560,9 @@ function onResult(e) {
   if (e.action === "restore_all") {
     S.busy.clear();
     if (e.ok) toast(`${e.ok} service${plural(e.ok)} rétabli${plural(e.ok)}.`);
-    if (e.failed) toast(`${e.failed} service${plural(e.failed)} n'${e.failed > 1 ? "ont" : "a"} pas pu être rétabli${plural(e.failed)} : voir l'historique.`, "error");
+    if (e.failed) toast(
+      `${e.failed} service${plural(e.failed)} n'${e.failed > 1 ? "ont" : "a"} pas pu être rétabli${plural(e.failed)} : voir l'historique.`,
+      "error");
   }
   render(true);
 }
@@ -482,7 +575,8 @@ function modal({ icon: ic = "i-info", color, title, body, actions }) {
     $("#modalIcon").style.setProperty("--c", color || "var(--accent-text)");
     $("#modalTitle").textContent = nb(title);
     $("#modalBody").innerHTML = body;
-    $("#modalActions").innerHTML = actions.map(([id, label, kind]) => `<button class="btn ${kind}" data-id="${id}">${esc(label)}</button>`).join("");
+    $("#modalActions").innerHTML = actions.map(([id, label, kind]) =>
+      `<button class="btn ${kind}" data-id="${id}">${esc(label)}</button>`).join("");
     wrap.classList.remove("hidden");
     const close = (id) => {
       wrap.classList.add("hidden");
@@ -506,5 +600,6 @@ function toast(text, kind = "ok") {
   el.style.setProperty("--c", kind === "error" ? "var(--red)" : kind === "info" ? "var(--blue)" : "var(--green)");
   el.innerHTML = `${icon(kind === "error" ? "i-warning" : "i-check")}<div>${esc(nb(text))}</div>`;
   $("#toasts").appendChild(el);
-  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 320); }, kind === "error" ? 6500 : 4000);
+  setTimeout(() => { el.classList.add("out");
+    setTimeout(() => el.remove(), 320); }, kind === "error" ? 6500 : 4000);
 }

@@ -39,7 +39,8 @@ DATA_FOLDER = "ServicesManager"
 class AppPaths:
     def __init__(self):
         root = os.getenv("SERVICESMANAGER_DATA_DIR") or os.path.join(
-            os.getenv("APPDATA", os.path.expanduser("~")), "Hell Optimizer", DATA_FOLDER)
+            os.getenv("APPDATA", os.path.expanduser("~")), "Hell Optimizer", DATA_FOLDER
+        )
         self.root = root
         self.backup_file = os.path.join(root, "sauvegarde.json")
         self.log_dir = os.path.join(root, "journaux")
@@ -51,8 +52,9 @@ def setup_file_logger(log_dir: str) -> logging.Logger:
     logger = logging.getLogger(APP_NAME)
     logger.setLevel(logging.INFO)
     if not logger.handlers:
-        handler = logging.FileHandler(os.path.join(log_dir, f"services-manager-{datetime.now():%Y-%m-%d}.log"),
-                                      encoding="utf-8")
+        handler = logging.FileHandler(
+            os.path.join(log_dir, f"services-manager-{datetime.now():%Y-%m-%d}.log"), encoding="utf-8"
+        )
         handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
         logger.addHandler(handler)
     return logger
@@ -152,26 +154,44 @@ class Controller:
     def public(self, row):
         name = row["name"]
         return {
-            "name": name, "display": row.get("display") or name, "state": row.get("state", "unknown"),
-            "start": row.get("start"), "delayed": row.get("delayed", False), "triggered": row.get("triggered", False),
+            "name": name,
+            "display": row.get("display") or name,
+            "state": row.get("state", "unknown"),
+            "start": row.get("start"),
+            "delayed": row.get("delayed", False),
+            "triggered": row.get("triggered", False),
             "startLabel": svc.start_label(row.get("start"), row.get("delayed"), row.get("triggered")),
-            "description": row.get("description", ""), "path": row.get("path", ""), "account": row.get("account", ""),
-            "dependencies": row.get("dependencies", []), "user": row.get("user", False),
-            "readable": row.get("readable", False), "canStop": row.get("canStop", False),
-            "protected": is_protected(name), "catalog": name.lower() in self.entries,
+            "description": row.get("description", ""),
+            "path": row.get("path", ""),
+            "account": row.get("account", ""),
+            "dependencies": row.get("dependencies", []),
+            "user": row.get("user", False),
+            "readable": row.get("readable", False),
+            "canStop": row.get("canStop", False),
+            "protected": is_protected(name),
+            "catalog": name.lower() in self.entries,
             "saved": name in self.backup.entries,
         }
 
     def backup_info(self):
-        entries = [{"name": name, "display": e.get("display") or name, "label": BackupStore.label(e),
-                    "running": bool(e.get("running")), "savedAt": e.get("saved_at")}
-                   for name, e in sorted(self.backup.entries.items(), key=lambda kv: kv[1].get("display", kv[0]).casefold())]
+        entries = [
+            {
+                "name": name,
+                "display": e.get("display") or name,
+                "label": BackupStore.label(e),
+                "running": bool(e.get("running")),
+                "savedAt": e.get("saved_at"),
+            }
+            for name, e in sorted(self.backup.entries.items(), key=lambda kv: kv[1].get("display", kv[0]).casefold())
+        ]
         return {"entries": entries, "path": self.backup.path, "createdAt": self.backup.data.get("created_at")}
 
     def describe(self):
         return {
             "app": {"name": APP_NAME, "version": APP_VERSION, "site": SITE_URL},
-            "admin": self.admin, "windows": windows_label(self.build), "build": self.build,
+            "admin": self.admin,
+            "windows": windows_label(self.build),
+            "build": self.build,
             "theme": "light" if light_theme() else "dark",
             "categories": CATEGORIES,
             "entries": [public_entry(e) for e in ENTRIES],
@@ -206,18 +226,27 @@ class Controller:
     # ------------------------------------------------------------------ démarrage de l'application
     def task_init(self):
         try:
-            self.log("info", f"{APP_NAME} {APP_VERSION} — {windows_label(self.build)} (build {self.build})"
-                             f"{', administrateur' if self.admin else ', mode limité'}.")
+            self.log(
+                "info",
+                f"{APP_NAME} {APP_VERSION} — {windows_label(self.build)} (build {self.build})"
+                f"{', administrateur' if self.admin else ', mode limité'}.",
+            )
             try:
                 self.backup.load()
                 if self.backup.entries:
-                    self.log("info", f"Sauvegarde chargée : {len(self.backup.entries)} service(s) modifié(s) "
-                                     "par Services Manager, rétablissables.")
+                    self.log(
+                        "info",
+                        f"Sauvegarde chargée : {len(self.backup.entries)} service(s) modifié(s) "
+                        "par Services Manager, rétablissables.",
+                    )
             except (OSError, ValueError) as error:
                 archived = self.backup.archive()
                 self.backup = BackupStore(self.paths.backup_file)
-                self.log("error", f"Sauvegarde illisible ({error}) : une nouvelle est créée"
-                                  + (f", l'ancienne est conservée ({archived})." if archived else "."))
+                self.log(
+                    "error",
+                    f"Sauvegarde illisible ({error}) : une nouvelle est créée"
+                    + (f", l'ancienne est conservée ({archived})." if archived else "."),
+                )
             self.refresh()
             self.emit("backup", **self.backup_info())
         finally:
@@ -237,8 +266,16 @@ class Controller:
         except svc.ServiceError as error:
             if error.code == 1051:
                 deps = svc.dependents(name)
-                return ("il s'arrêtera au prochain redémarrage : " + ", ".join(deps[:3]) + " en dépend"
-                        + ("ent" if len(deps) > 1 else "")) if deps else "il s'arrêtera au prochain redémarrage"
+                return (
+                    (
+                        "il s'arrêtera au prochain redémarrage : "
+                        + ", ".join(deps[:3])
+                        + " en dépend"
+                        + ("ent" if len(deps) > 1 else "")
+                    )
+                    if deps
+                    else "il s'arrêtera au prochain redémarrage"
+                )
             return f"arrêt impossible ({error.text}) ; il ne redémarrera plus avec Windows"
         return None
 
@@ -265,7 +302,11 @@ class Controller:
             else:
                 saved = self.backup.get(entry.name)
                 if saved:
-                    start, delayed, run = saved["start"], saved.get("delayed", False), saved.get("running") or saved["start"] == svc.AUTO
+                    start, delayed, run = (
+                        saved["start"],
+                        saved.get("delayed", False),
+                        saved.get("running") or saved["start"] == svc.AUTO,
+                    )
                     origin = "réglage d'origine"
                 else:
                     start, delayed, run = entry.default, entry.delayed, entry.default == svc.AUTO
@@ -278,8 +319,10 @@ class Controller:
                         note = f"il démarrera avec Windows ({error.text})"
                 self.backup.forget(entry.name)
                 label = svc.start_label(start, delayed)
-                self.log("ok", f"✓ {entry.title} : réactivé, démarrage « {label} » ({origin})"
-                               + (f" — {note}." if note else "."))
+                self.log(
+                    "ok",
+                    f"✓ {entry.title} : réactivé, démarrage « {label} » ({origin})" + (f" — {note}." if note else "."),
+                )
         except svc.ServiceError as error:
             self.refresh_one(entry.name)
             return self._denied(name, f"{entry.title} : {error.text}.")
@@ -309,8 +352,15 @@ class Controller:
         except svc.ServiceError as error:
             if error.code == 1051:
                 deps = svc.dependents(row["name"])
-                text = f"{display} : arrêt impossible, " + (", ".join(deps[:4]) + (" en dépendent" if len(deps) > 1 else " en dépend")
-                                                            if deps else "d'autres services en dépendent") + "."
+                text = (
+                    f"{display} : arrêt impossible, "
+                    + (
+                        ", ".join(deps[:4]) + (" en dépendent" if len(deps) > 1 else " en dépend")
+                        if deps
+                        else "d'autres services en dépendent"
+                    )
+                    + "."
+                )
             else:
                 text = f"{display} : {error.text}."
             self.refresh_one(row["name"])
@@ -346,8 +396,11 @@ class Controller:
             note = self._restore(name)
         except svc.ServiceError as error:
             return self._denied(name, f"{display} : {error.text}.")
-        self.log("ok", f"✓ {display} : réglage d'origine rétabli ({BackupStore.label(saved)})"
-                       + (f", démarrage impossible : {note}." if note else "."))
+        self.log(
+            "ok",
+            f"✓ {display} : réglage d'origine rétabli ({BackupStore.label(saved)})"
+            + (f", démarrage impossible : {note}." if note else "."),
+        )
         self.refresh_one(name)
         self.emit("backup", **self.backup_info())
         self.emit("done", name=name, note=None)
@@ -365,8 +418,11 @@ class Controller:
                     try:
                         note = self._restore(name)
                         ok += 1
-                        self.log("ok", f"✓ {display} : réglage d'origine rétabli"
-                                       + (f", démarrage impossible : {note}." if note else "."))
+                        self.log(
+                            "ok",
+                            f"✓ {display} : réglage d'origine rétabli"
+                            + (f", démarrage impossible : {note}." if note else "."),
+                        )
                     except svc.ServiceError as error:
                         failed += 1
                         self.log("error", f"✗ {display} : {error.text}.")
@@ -418,8 +474,13 @@ class Api:
 
     def _save_dialog(self, filename, types):
         import webview  # dépendance d'interface, importée à la demande
-        result = self._c.window.create_file_dialog(webview.FileDialog.SAVE, directory=os.path.expanduser("~\\Documents"),
-                                                   save_filename=filename, file_types=types)
+
+        result = self._c.window.create_file_dialog(
+            webview.FileDialog.SAVE,
+            directory=os.path.expanduser("~\\Documents"),
+            save_filename=filename,
+            file_types=types,
+        )
         if not result:
             return None
         return result if isinstance(result, str) else result[0]
@@ -433,10 +494,22 @@ class Api:
             path += ".json"
         try:
             rows = svc.list_services()
-            data = {"app": f"{APP_NAME} {APP_VERSION}", "windows": windows_label(c.build), "build": c.build,
-                    "exported_at": datetime.now().isoformat(timespec="seconds"),
-                    "services": [{"name": r["name"], "display": r["display"], "state": r["state"], "start": r["start"],
-                                  "startLabel": svc.start_label(r["start"], r["delayed"], r["triggered"])} for r in rows]}
+            data = {
+                "app": f"{APP_NAME} {APP_VERSION}",
+                "windows": windows_label(c.build),
+                "build": c.build,
+                "exported_at": datetime.now().isoformat(timespec="seconds"),
+                "services": [
+                    {
+                        "name": r["name"],
+                        "display": r["display"],
+                        "state": r["state"],
+                        "start": r["start"],
+                        "startLabel": svc.start_label(r["start"], r["delayed"], r["triggered"]),
+                    }
+                    for r in rows
+                ],
+            }
             with open(path, "w", encoding="utf-8") as handle:
                 json.dump(data, handle, ensure_ascii=False, indent=2)
         except OSError as error:
@@ -516,7 +589,9 @@ def style_native_window(title: str, light: bool):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="ServicesManager", description="Les services Windows expliqués simplement — HellOptimizer.fr")
+    parser = argparse.ArgumentParser(
+        prog="ServicesManager", description="Les services Windows expliqués simplement — HellOptimizer.fr"
+    )
     parser.add_argument("--no-elevate", action="store_true", help="ne pas demander l'élévation UAC au démarrage")
     parser.add_argument("--debug", action="store_true", help="active les outils de développement de l'interface")
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {APP_VERSION}")
@@ -547,17 +622,25 @@ def main(argv=None) -> int:
         pass
     title = f"{APP_NAME} — HellOptimizer"
     window = webview.create_window(
-        title, url=resource_path(os.path.join("ui", "index.html")),
-        js_api=Api(controller), width=width, height=height, x=x, y=y, min_size=(980, 620),
-        background_color="#f3f3f3" if light else "#101319", text_select=False,
+        title,
+        url=resource_path(os.path.join("ui", "index.html")),
+        js_api=Api(controller),
+        width=width,
+        height=height,
+        x=x,
+        y=y,
+        min_size=(980, 620),
+        background_color="#f3f3f3" if light else "#101319",
+        text_select=False,
     )
     controller.window = window
     controller.on_page_ready = lambda: style_native_window(title, light)
 
     def on_closing():
         if controller.busy:
-            answer = native_message("Opération en cours",
-                                    "Une opération est en cours sur un service.\n\nQuitter quand même ?", 0x34)
+            answer = native_message(
+                "Opération en cours", "Une opération est en cours sur un service.\n\nQuitter quand même ?", 0x34
+            )
             return answer == 6  # IDYES
         return True
 
@@ -565,9 +648,13 @@ def main(argv=None) -> int:
     try:
         webview.start(gui="edgechromium", debug=args.debug, private_mode=True)
     except Exception as error:
-        native_message(APP_NAME, "Impossible d'ouvrir l'interface : le composant Microsoft Edge WebView2 est "
-                                 f"peut-être absent.\n\nDétail : {error}\n\nTéléchargez-le sur "
-                                 "https://go.microsoft.com/fwlink/p/?LinkId=2124703", 0x10)
+        native_message(
+            APP_NAME,
+            "Impossible d'ouvrir l'interface : le composant Microsoft Edge WebView2 est "
+            f"peut-être absent.\n\nDétail : {error}\n\nTéléchargez-le sur "
+            "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+            0x10,
+        )
         return 1
     return 0
 

@@ -49,7 +49,12 @@ def gear_path(cx, cy, r_out, r_in, teeth, tooth_frac=0.42, tip_frac=0.30):
     for i in range(teeth):
         a = i * step - math.pi / 2
         base_half, tip_half = step * tooth_frac / 2, step * tip_frac / 2
-        for angle, radius in ((a - base_half, r_in), (a - tip_half, r_out), (a + tip_half, r_out), (a + base_half, r_in)):
+        for angle, radius in (
+            (a - base_half, r_in),
+            (a - tip_half, r_out),
+            (a + tip_half, r_out),
+            (a + base_half, r_in),
+        ):
             pts.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
     return "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts) + " Z"
 
@@ -58,19 +63,21 @@ def power(cx, cy, r, gap_deg, stem_top, stem_bottom, width):
     g = math.radians(gap_deg)
     x1, y1 = cx + r * math.sin(g), cy - r * math.cos(g)
     x2, y2 = cx - r * math.sin(g), cy - r * math.cos(g)
-    return (f'<path d="M{x1:.1f} {y1:.1f} A{r} {r} 0 1 1 {x2:.1f} {y2:.1f}" fill="none" stroke="url(#gold)" '
-            f'stroke-width="{width}" stroke-linecap="round"/>'
-            # tige en rectangle arrondi : un dégradé ne s'applique pas à une ligne verticale (boîte de largeur nulle)
-            f'<rect x="{cx - width / 2}" y="{stem_top - width / 2}" width="{width}" height="{stem_bottom - stem_top + width}" '
-            f'rx="{width / 2}" fill="url(#gold)"/>')
+    return (
+        f'<path d="M{x1:.1f} {y1:.1f} A{r} {r} 0 1 1 {x2:.1f} {y2:.1f}" fill="none" stroke="url(#gold)" '
+        f'stroke-width="{width}" stroke-linecap="round"/>'
+        # tige en rectangle arrondi : un dégradé ne s'applique pas à une ligne verticale (boîte de largeur nulle)
+        f'<rect x="{cx - width / 2}" y="{stem_top - width / 2}" width="{width}" height="{stem_bottom - stem_top + width}" '
+        f'rx="{width / 2}" fill="url(#gold)"/>'
+    )
 
 
 def logo_svg(small=False) -> str:
     if small:  # 16–32 px : moins de dents, traits plus épais
-        gear = gear_path(512, 520, 372, 300, 8, .46, .32)
+        gear = gear_path(512, 520, 372, 300, 8, 0.46, 0.32)
         stroke, sym = 64, power(512, 528, 112, 34, 362, 512, 64)
     else:
-        gear = gear_path(512, 520, 360, 300, 10, .44, .30)
+        gear = gear_path(512, 520, 360, 300, 10, 0.44, 0.30)
         stroke, sym = 40, power(512, 530, 118, 32, 366, 512, 40)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
 {DEFS}
@@ -89,8 +96,9 @@ def render(page, svg: str, size: int) -> Image.Image:
     page.set_viewport_size({"width": size, "height": size})
     sized = svg.replace('width="1024" height="1024"', f'width="{size}" height="{size}"')
     page.set_content(f'<html><body style="margin:0;background:transparent">{sized}</body></html>')
-    return Image.open(io.BytesIO(page.screenshot(omit_background=True,
-                                                 clip={"x": 0, "y": 0, "width": size, "height": size}))).convert("RGBA")
+    return Image.open(
+        io.BytesIO(page.screenshot(omit_background=True, clip={"x": 0, "y": 0, "width": size, "height": size}))
+    ).convert("RGBA")
 
 
 def main():

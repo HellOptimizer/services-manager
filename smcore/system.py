@@ -45,8 +45,9 @@ def windows_label(build: int) -> str:
 def light_theme() -> bool:
     """Thème des applications choisi dans Windows (Paramètres › Personnalisation › Couleurs)."""
     try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+        ) as key:
             return bool(int(winreg.QueryValueEx(key, "AppsUseLightTheme")[0]))
     except (OSError, ValueError, TypeError):
         return True

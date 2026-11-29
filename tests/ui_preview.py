@@ -23,13 +23,26 @@ events = c.drain()
 services = next(e for e in events if e["kind"] == "services")
 init = c.describe()
 # une modification fictive pour montrer la page Sauvegarde et le badge « Modifié »
-init["backup"] = {"entries": [{"name": "SysMain", "display": "SysMain", "label": "Automatique", "running": True,
-                               "savedAt": "2026-11-25T14:00:00"}], "path": "", "createdAt": "2026-11-25T14:00:00"}
+init["backup"] = {
+    "entries": [
+        {
+            "name": "SysMain",
+            "display": "SysMain",
+            "label": "Automatique",
+            "running": True,
+            "savedAt": "2026-11-25T14:00:00",
+        }
+    ],
+    "path": "",
+    "createdAt": "2026-11-25T14:00:00",
+}
 for item in services["items"]:
     if item["name"] == "SysMain":
         item["saved"] = True
-init["history"] = [{"seq": 1, "level": "info", "time": "14:00:00", "text": "Services Manager 4.0.0 — Windows 11, administrateur."},
-                   {"seq": 2, "level": "ok", "time": "14:00:12", "text": "✓ Préchargement des applications (SysMain) : désactivé."}]
+init["history"] = [
+    {"seq": 1, "level": "info", "time": "14:00:00", "text": "Services Manager 4.0.0 — Windows 11, administrateur."},
+    {"seq": 2, "level": "ok", "time": "14:00:12", "text": "✓ Préchargement des applications (SysMain) : désactivé."},
+]
 
 MOCK = """
 window.__events = %s;
@@ -44,8 +57,16 @@ window.pywebview = { api: {
 window.addEventListener("load", () => window.dispatchEvent(new Event("pywebviewready")));
 """
 
-pages = [("home", None), ("games", None), ("privacy", None), ("devices", "details"), ("upkeep", None),
-         ("all", None), ("all", "search"), ("backup", None)]
+pages = [
+    ("home", None),
+    ("games", None),
+    ("privacy", None),
+    ("devices", "details"),
+    ("upkeep", None),
+    ("all", None),
+    ("all", "search"),
+    ("backup", None),
+]
 errors = []
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -56,8 +77,9 @@ with sync_playwright() as p:
             page = browser.new_page(viewport={"width": 1240, "height": 840})
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda m: m.type == "error" and errors.append(m.text))
-            page.add_init_script("window.__init = %s;" % json.dumps(init) + MOCK % json.dumps(
-                [services, {"kind": "ready"}]))
+            page.add_init_script(
+                "window.__init = %s;" % json.dumps(init) + MOCK % json.dumps([services, {"kind": "ready"}])
+            )
             page.goto((ROOT / "ui" / "index.html").as_uri())
             page.wait_for_timeout(900)
             for name, extra in pages if admin else [("home", None), ("games", None)]:
@@ -68,15 +90,20 @@ with sync_playwright() as p:
                 page.wait_for_timeout(250)
                 tag = name
                 if extra == "details":
-                    page.click('[data-details="bthserv"]'); tag += "-details"
+                    page.click('[data-details="bthserv"]')
+                    tag += "-details"
                 if extra == "search":
-                    page.fill("#q", "bluetooth"); page.wait_for_timeout(150)
-                    page.click('[data-svc="bthserv"]'); tag += "-recherche"
+                    page.fill("#q", "bluetooth")
+                    page.wait_for_timeout(150)
+                    page.click('[data-svc="bthserv"]')
+                    tag += "-recherche"
                 page.wait_for_timeout(200)
                 page.screenshot(path=str(out / f"{theme}{'' if admin else '-limite'}-{tag}.png"), full_page=False)
                 if name == "games" and admin and theme == "dark":
-                    page.click('[data-entry="xboxgipsvc"]'); page.wait_for_timeout(200)
-                    page.screenshot(path=str(out / "dark-confirmation.png")); page.keyboard.press("Escape")
+                    page.click('[data-entry="xboxgipsvc"]')
+                    page.wait_for_timeout(200)
+                    page.screenshot(path=str(out / "dark-confirmation.png"))
+                    page.keyboard.press("Escape")
             page.close()
     browser.close()
 print("captures :", len(list(out.glob("*.png"))), "| erreurs JS :", errors or "aucune")

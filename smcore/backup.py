@@ -79,9 +79,13 @@ class BackupStore:
 
     def restore_script(self) -> str:
         """Script .cmd qui rétablit les types de démarrage d'origine, même sans Services Manager."""
-        lines = ["@echo off", "rem Services Manager - retablit les types de demarrage d'origine des services.",
-                 "rem Clic droit > Executer en tant qu'administrateur.",
-                 f"rem Cree le {datetime.now():%d/%m/%Y %H:%M}.", ""]
+        lines = [
+            "@echo off",
+            "rem Services Manager - retablit les types de demarrage d'origine des services.",
+            "rem Clic droit > Executer en tant qu'administrateur.",
+            f"rem Cree le {datetime.now():%d/%m/%Y %H:%M}.",
+            "",
+        ]
         for name, entry in sorted(self.entries.items()):
             if entry["start"] == AUTO and entry.get("delayed"):
                 value = "delayed-auto"

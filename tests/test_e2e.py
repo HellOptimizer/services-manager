@@ -48,7 +48,9 @@ def run(controller, task, *args):
 
 originals = {}
 try:
-    say(f"Services Manager — test de bout en bout ({time.strftime('%d/%m/%Y %H:%M')}), administrateur : {app.is_admin()}")
+    say(
+        f"Services Manager — test de bout en bout ({time.strftime('%d/%m/%Y %H:%M')}), administrateur : {app.is_admin()}"
+    )
     assert app.is_admin(), "ce test doit être lancé en administrateur"
     for name in TARGETS:
         originals[name] = snapshot(name)
@@ -69,7 +71,10 @@ try:
         saved = c.backup.get(name)
         check("réglage d'origine sauvegardé (démarrage)", bool(saved) and saved["start"] == before["start"])
         check("réglage d'origine sauvegardé (exécution)", bool(saved) and saved["running"] == before["running"])
-        check("sauvegarde écrite sur disque", os.path.exists(c.backup.path) and name in Path(c.backup.path).read_text(encoding="utf-8"))
+        check(
+            "sauvegarde écrite sur disque",
+            os.path.exists(c.backup.path) and name in Path(c.backup.path).read_text(encoding="utf-8"),
+        )
         script = c.backup.restore_script()
         check("script de rétablissement : ligne sc config", f'sc config "{name}" start=' in script)
 
@@ -93,7 +98,10 @@ try:
     check("désactivé", snapshot("TrkWks")["start"] == svc.DISABLED)
     events = run(c, c.task_restore_all)
     result = [e for e in events if e["kind"] == "result"]
-    check("Tout rétablir : 1 service rétabli, 0 échec", bool(result) and result[-1]["ok"] == 1 and result[-1]["failed"] == 0)
+    check(
+        "Tout rétablir : 1 service rétabli, 0 échec",
+        bool(result) and result[-1]["ok"] == 1 and result[-1]["failed"] == 0,
+    )
     check("TrkWks identique à l'origine", snapshot("TrkWks") == originals["TrkWks"])
 
     say("\n— TrkWks : Arrêter puis Démarrer (sans changer le démarrage)")
