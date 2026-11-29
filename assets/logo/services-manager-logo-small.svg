@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#232c42"/><stop offset=".55" stop-color="#121725"/><stop offset="1" stop-color="#07090f"/>
+  </linearGradient>
+  <radialGradient id="halo" cx=".5" cy=".45" r=".55">
+    <stop offset="0" stop-color="#f3c96b" stop-opacity=".30"/><stop offset="1" stop-color="#f3c96b" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2=".35" y2="1">
+    <stop offset="0" stop-color="#fff0c2"/><stop offset=".38" stop-color="#f2c45f"/><stop offset="1" stop-color="#b9781f"/>
+  </linearGradient>
+  <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f2c45f" stop-opacity=".16"/><stop offset="1" stop-color="#f2c45f" stop-opacity=".02"/>
+  </linearGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff" stop-opacity=".10"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+    <feGaussianBlur stdDeviation="18" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="0 0 0 0 .95  0 0 0 0 .72  0 0 0 0 .3  0 0 0 .55 0"/>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+<rect x="40" y="40" width="944" height="944" rx="232" fill="url(#bg)"/>
+<rect x="40" y="40" width="944" height="944" rx="232" fill="url(#halo)"/>
+<rect x="40" y="40" width="944" height="944" rx="232" fill="url(#gloss)"/>
+<rect x="41.5" y="41.5" width="941" height="941" rx="230.5" fill="none" stroke="#ffffff" stroke-opacity=".09" stroke-width="3"/>
+<g filter="url(#glow)">
+  <path d="M458.1 224.9 L465.4 150.9 L558.6 150.9 L565.9 224.9 L682.6 273.2 L740.0 226.1 L805.9 292.0 L758.8 349.4 L807.1 466.1 L881.1 473.4 L881.1 566.6 L807.1 573.9 L758.8 690.6 L805.9 748.0 L740.0 813.9 L682.6 766.8 L565.9 815.1 L558.6 889.1 L465.4 889.1 L458.1 815.1 L341.4 766.8 L284.0 813.9 L218.1 748.0 L265.2 690.6 L216.9 573.9 L142.9 566.6 L142.9 473.4 L216.9 466.1 L265.2 349.4 L218.1 292.0 L284.0 226.1 L341.4 273.2 Z" fill="url(#goldFill)" stroke="url(#gold)" stroke-width="64" stroke-linejoin="round"/>
+</g>
+<path d="M574.6 435.1 A112 112 0 1 1 449.4 435.1" fill="none" stroke="url(#gold)" stroke-width="64" stroke-linecap="round"/><rect x="480.0" y="330.0" width="64" height="214" rx="32.0" fill="url(#gold)"/>
+</svg>
