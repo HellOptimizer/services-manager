@@ -1,72 +1,79 @@
-# Services Manager 4.0 — HellOptimizer.fr
+# Services Manager
 
-Services Manager explique les services Windows simplement et permet de désactiver, un par un, ceux dont vous n'avez pas besoin. Chaque modification est sauvegardée et se rétablit en un clic.
+Services Manager explique les services Windows un par un et vous laisse décider lesquels couper. Pour chacun des 44 services qu’il connaît, il dit à quoi il sert, ce que vous perdez en le désactivant et dans quel cas c’est sans regret. Il n’y a pas de profil tout fait : c’est vous qui choisissez, et chaque changement se rétablit en un clic. Il marche sous Windows 10 et 11.
 
-- Page publique : https://helloptimizer.fr/download/ServiceManager
-- Fiche détaillée : https://helloptimizer.fr/software/pack-details-2
-- Version publiée : [Release v4.1.0](https://github.com/HellOptimizer/services-manager/releases/tag/v4.1.0), exécutable identique à celui du site (voir `VERIFIER.md`)
+![Services Manager 4.1.0, l’accueil](docs/accueil.webp)
 
-## Utilisation
+*L’accueil sur mon PC.*
 
-| Méthode | Commande |
-|---|---|
-| Exécutable (recommandé) | `ServicesManager-4.1.0.exe` téléchargé sur le site, ou `dist\ServicesManager.exe` après `python build.py` : il demande lui-même les droits administrateur |
-| Depuis les sources | `python ServicesManager.py` (relance automatique en administrateur) |
-| Sans élévation | `python ServicesManager.py --no-elevate` (mode limité : consultation seulement) |
-| Outils de développement | `python ServicesManager.py --no-elevate --debug` |
+## Télécharger
 
-- **Accueil** : l'état des services expliqués présents sur le PC et l'accès aux catégories.
-- **Services expliqués** (6 catégories, 44 services) : pour chacun, à quoi il sert, ce que vous perdez en le désactivant et dans quel cas c'est sans regret. Un interrupteur par service, avec une étiquette « Sans risque » ou « À vérifier » ; ces derniers demandent une confirmation.
-- **Tous les services** : la liste complète du PC, avec recherche et filtres (en cours, arrêtés, désactivés), pour démarrer, arrêter ou redémarrer un service sans changer son type de démarrage.
-- **Sauvegarde** : les services modifiés avec leur réglage d'origine, **Rétablir** service par service, **Tout rétablir**, un script `.cmd` de rétablissement utilisable sans le logiciel, l'export de l'état de tous les services en JSON et l'historique. **Importer** relit un état exporté (après une réinstallation de Windows ou sur un autre PC) et propose de désactiver les mêmes services expliqués ; les services « À vérifier » restent à cocher et les services protégés ne sont jamais touchés.
-- **Services réactivés sans vous** : si une mise à jour de Windows ou un autre logiciel remet en service un service que vous aviez désactivé, un bandeau le signale sur l'accueil et dans la sauvegarde, avec **Désactiver de nouveau**.
-- **À propos** : version, licence, liens, et **Rechercher une mise à jour**. La recherche n'a lieu que sur demande : une requête à l'API publique de GitHub, sans rien envoyer sur le PC.
+Prenez l’exe de la [dernière Release](https://github.com/HellOptimizer/services-manager/releases/latest) ou celui de la [page du site](https://helloptimizer.fr/download/ServiceManager), c’est le même fichier. Il n’y a rien à installer : il se lance tel quel et demande les droits administrateur.
 
-Il n'y a pas de profil tout fait : vous décidez service par service. Les deux seules actions groupées reprennent vos propres choix (un état que vous avez exporté, ou les services que vous aviez désactivés) et affichent la liste avant de modifier quoi que ce soit.
+L’exe n’est pas signé, donc SmartScreen affiche un avertissement au premier lancement (« Informations complémentaires », puis « Exécuter quand même »). Si vous voulez vérifier avant de le lancer, [VERIFIER.md](VERIFIER.md) explique comment le comparer aux sources de ce dépôt.
 
-## Fonctionnement d'un interrupteur
+L’interface s’affiche avec WebView2, déjà présent sur un Windows 10 ou 11 à jour.
 
-1. **Désactiver** : le type de démarrage d'origine (avec le démarrage différé) et l'état d'exécution sont sauvegardés, puis le service passe en « Désactivé » et s'arrête. S'il ne peut pas s'arrêter tout de suite (un autre service en dépend), il ne redémarrera plus avec Windows.
-2. **Réactiver** : le réglage d'origine est rétabli et le service redémarre s'il tournait. Si aucune sauvegarde n'existe (service désactivé par un autre outil), Services Manager rétablit le réglage par défaut de Windows indiqué dans le catalogue.
-3. **Tout rétablir** : chaque service modifié revient à son réglage d'origine.
+## Ce qu’il fait
 
-Les services indispensables à Windows (RPC, journal d'événements, pare-feu, Windows Update, Defender…) ne sont jamais proposés et restent verrouillés dans « Tous les services ».
+Les services expliqués sont rangés en 6 catégories : Jeux et Xbox, Confidentialité, Réseau et partage, Impression, Matériel, Performances. Chacun a son interrupteur et une étiquette, « Sans risque » ou « À vérifier ». Pour les seconds, Services Manager demande une confirmation avant de les couper.
 
-## Architecture
+La page **Tous les services** montre la liste complète du PC, avec une recherche et des filtres (en cours, arrêtés, désactivés). Vous pouvez y démarrer, arrêter ou redémarrer un service sans toucher à son type de démarrage. Les services dont Windows ne peut pas se passer (RPC, journal d’événements, pare-feu, Windows Update, Defender…) n’apparaissent jamais dans les catégories et restent verrouillés ici.
 
-| Élément | Rôle |
-|---|---|
-| `ServicesManager.py` | Contrôleur (file de travail unique pour les modifications) et API exposée à l'interface |
-| `smcore/services.py` | Accès aux services par l'API Windows (advapi32) : liste, configuration, démarrage, arrêt. Ni `sc.exe` ni `net.exe` |
-| `smcore/catalog.py` | Les 44 services expliqués, leur niveau de prudence, leur réglage par défaut, et la liste des services protégés |
-| `smcore/backup.py` | Sauvegarde des réglages d'origine et script de rétablissement `.cmd` |
-| `smcore/system.py` | Droits administrateur, relance avec élévation, version et thème de Windows |
-| `smcore/partage.py` | Lecture d'un état exporté (« Exporter l'état ») pour l'importer |
-| `smcore/miseajour.py` | Recherche de mise à jour à la demande (dernière version publiée sur GitHub) |
-| `ui/` | Interface HTML/CSS/JS (même base que RegTweaker) |
-| `tools/make_logo.py`, `assets/` | Logo vectoriel et icône multi-tailles |
-| `tests/test_e2e.py` | Test réel en administrateur sur deux services inoffensifs, avec retour à l'état d'origine |
-| `tests/ui_preview.py` | Aperçu de l'interface avec les vraies données du PC, sans rien modifier |
-| `tools/verify_release.py` | Vérifie que l'exe publié correspond à ces sources (voir `VERIFIER.md`) |
+La page **Sauvegarde** garde la trace de tout ce que vous avez changé :
 
-Fichiers de l'utilisateur : `%APPDATA%\Hell Optimizer\ServicesManager\sauvegarde.json` pour la sauvegarde et `…\journaux\` pour les journaux.
+- chaque service modifié avec son réglage d’origine, **Rétablir** service par service, ou **Tout rétablir** ;
+- un script `.cmd` qui remet tout en place, même sans le logiciel ;
+- l’export de l’état de tous les services en JSON, et l’historique ;
+- **Importer**, qui relit un état exporté (après une réinstallation de Windows ou sur un autre PC) et propose de couper les mêmes services expliqués. Les services « À vérifier » restent à cocher, et les services protégés ne sont jamais touchés.
 
-## Construire l'exécutable
+Si une mise à jour de Windows ou un autre logiciel remet en route un service que vous aviez désactivé, un bandeau le signale sur l’accueil et dans la sauvegarde, avec **Désactiver de nouveau**.
+
+Les deux seules actions groupées (l’import, et le bandeau ci-dessus) reprennent vos propres choix, et elles affichent la liste avant de modifier quoi que ce soit.
+
+La page **À propos** propose **Rechercher une mise à jour**. Rien ne part tant que vous ne cliquez pas : c’est une requête à l’API publique de GitHub, et aucune information sur votre PC n’est envoyée.
+
+## Ce qui se passe quand vous coupez un service
+
+1. Le type de démarrage d’origine (démarrage différé compris) et l’état du service sont sauvegardés.
+2. Le service passe en « Désactivé » et s’arrête. S’il ne peut pas s’arrêter tout de suite, parce qu’un autre service en dépend, il ne redémarrera plus avec Windows.
+3. Quand vous le réactivez, le réglage d’origine revient et le service redémarre s’il tournait. S’il n’y a pas de sauvegarde (service coupé par un autre outil), Services Manager remet le réglage par défaut de Windows noté dans son catalogue.
+
+La sauvegarde est dans `%APPDATA%\Hell Optimizer\ServicesManager\sauvegarde.json`, et les journaux dans le dossier `journaux\` juste à côté.
+
+## Lancer depuis les sources
+
+Il faut Python 3.12, sous Windows :
 
 ```
 pip install -r requirements.txt
-python build.py
+python ServicesManager.py
 ```
 
-> L'exécutable n'est pas signé, donc SmartScreen avertit au premier lancement.
+Il se relance tout seul en administrateur. Avec `--no-elevate`, il s’ouvre sans les droits, en consultation seulement ; `--debug` ajoute les outils de développement.
+
+Pour construire l’exe, `python build.py` le crée dans `dist\ServicesManager.exe`.
+
+## Où est quoi
+
+- `ServicesManager.py` : la fenêtre et la file de travail, qui passe les modifications une par une.
+- `smcore/services.py` : l’accès aux services par l’API de Windows (advapi32), pour la liste, la configuration, le démarrage et l’arrêt. Ni `sc.exe` ni `net.exe`.
+- `smcore/catalog.py` : les 44 services expliqués, leur niveau de prudence, leur réglage par défaut, et la liste des services protégés.
+- `smcore/backup.py` : la sauvegarde des réglages d’origine et le script `.cmd` de rétablissement.
+- `smcore/partage.py`, `smcore/miseajour.py` et `smcore/system.py` : l’import d’un état exporté, la recherche de mise à jour, les droits et le thème.
+- `ui/` : l’interface, en HTML, CSS et JavaScript (la même base que RegTweaker).
+- `tests/test_e2e.py` : un vrai test, en administrateur, sur deux services inoffensifs, qui remet tout dans l’état d’origine à la fin.
+- `tests/ui_preview.py` : ouvre l’interface avec les vraies données du PC, sans rien modifier.
+- `tools/verify_release.py` : la vérification décrite dans [VERIFIER.md](VERIFIER.md).
+
+## Un problème, une idée ?
+
+Ouvrez une issue ici, ou écrivez-moi depuis [helloptimizer.fr/contact](https://helloptimizer.fr/contact).
 
 ## Licence
 
-Code publié sous **licence MIT** (fichier `LICENSE`) : vous pouvez le lire, le compiler, le modifier et le réutiliser,
-y compris dans un projet commercial, à condition de conserver la mention de copyright. Le logiciel est fourni tel quel, sans garantie.
+MIT, voir [LICENSE](LICENSE). Vous pouvez lire le code, le modifier et le réutiliser, y compris dans un projet commercial, tant que la mention de copyright reste. Le logiciel est fourni tel quel, sans garantie.
 
-## Soutenir le projet
+## Soutenir
 
-Le logiciel est gratuit, sans publicité ni collecte de données. S’il vous rend service, vous pouvez soutenir
-son développement sur [Ko-fi](https://ko-fi.com/helloptimizer) (carte bancaire ou soutien mensuel)
-ou par [PayPal](https://paypal.me/HellOptimizerFR). Tout reste gratuit, avec ou sans don.
+Services Manager est gratuit, sans publicité, et il ne collecte rien. S’il vous a rendu service, un don sur [Ko-fi](https://ko-fi.com/helloptimizer) (carte bancaire ou soutien mensuel) ou par [PayPal](https://paypal.me/HellOptimizerFR) m’aide à continuer. Avec ou sans don, tout reste gratuit.
