@@ -1557,3 +1557,225 @@ svg {
 .svc .row-side .start.off {
   color: var(--red);
 }
+
+/* ---- 4.1 : soutien, à propos, mises à jour, services réactivés */
+.nav-foot {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.support-link {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  transition: border-color .15s, background .15s;
+}
+
+.support-link svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-text);
+  fill: var(--accent-soft);
+}
+
+.support-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.support-link:hover svg {
+  fill: var(--accent);
+}
+
+.about-card {
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+}
+
+.about-id {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.about-id img {
+  width: 56px;
+  height: 56px;
+}
+
+.about-id h2 {
+  margin: 0 0 3px;
+  font-size: 20px;
+}
+
+.about-id span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.about-facts {
+  display: grid;
+  grid-template-columns: .7fr 1.3fr 1fr 1.1fr;
+  gap: 10px;
+  margin: 20px 0 0;
+}
+
+.about-facts div {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.about-facts dt {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.about-facts dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.update-row b {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 15px;
+}
+
+.update-row span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.update-row .actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.update-row.newer b {
+  color: var(--accent-text);
+}
+
+.update-row.failed b {
+  color: var(--red);
+}
+
+.support-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 18px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.support-mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.support-mark svg {
+  width: 22px;
+  height: 22px;
+  fill: var(--accent-soft);
+}
+
+.support-text h2 {
+  margin: 2px 0 6px;
+  font-size: 18px;
+}
+
+.support-text p {
+  margin: 0 0 14px;
+  color: var(--muted);
+  max-width: 64ch;
+}
+
+.support-text .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.support-ways {
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+button.row {
+  width: 100%;
+  text-align: left;
+}
+
+.row.clickable .go {
+  color: var(--faint);
+}
+
+.tag-warn {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
+}
+
+.modal-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.opt-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.opt-check input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 860px) {
+  .about-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

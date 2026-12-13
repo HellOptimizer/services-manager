@@ -39,6 +39,16 @@ init["backup"] = {
 for item in services["items"]:
     if item["name"] == "SysMain":
         item["saved"] = True
+# un service désactivé avec Services Manager puis remis en marche par Windows : bandeau « réactivé sans vous »
+back = next(
+    (i for i in services["items"] if i["catalog"] and i["start"] != 4 and not i["protected"] and i["name"] != "SysMain"),
+    None,
+)
+if back:
+    back["saved"] = True
+    init["backup"]["entries"].append(
+        {"name": back["name"], "display": back["display"], "label": "Manuel", "running": False, "savedAt": "2026-11-25T14:00:00"}
+    )
 init["history"] = [
     {"seq": 1, "level": "info", "time": "14:00:00", "text": "Services Manager 4.0.0 — Windows 11, administrateur."},
     {"seq": 2, "level": "ok", "time": "14:00:12", "text": "✓ Préchargement des applications (SysMain) : désactivé."},
@@ -53,6 +63,12 @@ window.pywebview = { api: {
   restore: async () => ({ok: true}), restore_all: async () => ({ok: true}), open_site: async () => {},
   open_services_console: async () => {}, open_folder: async () => {}, export_state: async () => ({cancelled: true}),
   export_script: async () => ({cancelled: true}), relaunch_admin: async () => ({ok: false}),
+  open_support: async () => ({ok: true}), disable_many: async () => ({ok: true}),
+  check_update: async () => ({ok: true, current: "4.1.0", latest: "4.2.0", newer: true, date: "2027-01-15",
+    release: "https://github.com/HellOptimizer/services-manager/releases"}),
+  import_state: async () => ({ok: true, file: "Services_2026-11-30.json", already: 3, absent: 1,
+    todo: window.__init.entries.filter((e) => e.level === "careful").slice(0, 1).concat(
+      window.__init.entries.filter((e) => e.level !== "careful").slice(0, 3)).map((e) => e.name)}),
 }};
 window.addEventListener("load", () => window.dispatchEvent(new Event("pywebviewready")));
 """
@@ -66,6 +82,9 @@ pages = [
     ("all", None),
     ("all", "search"),
     ("backup", None),
+    ("backup", "import"),
+    ("about", None),
+    ("about", "update"),
 ]
 errors = []
 with sync_playwright() as p:
@@ -97,12 +116,20 @@ with sync_playwright() as p:
                     page.wait_for_timeout(150)
                     page.click('[data-svc="bthserv"]')
                     tag += "-recherche"
+                if extra == "import":
+                    page.click('[data-action="import"]')
+                    tag += "-import"
+                if extra == "update":
+                    page.click('[data-action="update-check"]')
+                    tag += "-maj"
                 page.wait_for_timeout(200)
                 page.screenshot(path=str(out / f"{theme}{'' if admin else '-limite'}-{tag}.png"), full_page=False)
                 if name == "games" and admin and theme == "dark":
                     page.click('[data-entry="xboxgipsvc"]')
                     page.wait_for_timeout(200)
                     page.screenshot(path=str(out / "dark-confirmation.png"))
+                    page.keyboard.press("Escape")
+                if extra == "import":
                     page.keyboard.press("Escape")
             page.close()
     browser.close()

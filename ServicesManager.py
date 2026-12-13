@@ -24,7 +24,8 @@ import threading
 import webbrowser
 from datetime import datetime
 
-from smcore import APP_NAME, APP_VERSION, SITE_URL
+from smcore import APP_NAME, APP_VERSION, DOWNLOAD_URL, REPO, SITE_URL, SUPPORT_URL
+from smcore import miseajour, partage
 from smcore import services as svc
 from smcore.backup import BackupStore
 from smcore.catalog import CATEGORIES, ENTRIES, is_protected, public_entry
@@ -188,7 +189,7 @@ class Controller:
 
     def describe(self):
         return {
-            "app": {"name": APP_NAME, "version": APP_VERSION, "site": SITE_URL},
+            "app": {"name": APP_NAME, "version": APP_VERSION, "site": SITE_URL, "repo": REPO, "download": DOWNLOAD_URL},
             "admin": self.admin,
             "windows": windows_label(self.build),
             "build": self.build,
@@ -293,12 +294,7 @@ class Controller:
         note = None
         try:
             if not enabled:
-                if current["start"] != svc.DISABLED:
-                    self.backup.remember(current)
-                    svc.set_start(entry.name, svc.DISABLED)
-                if current["state"] in ("running", "starting", "paused"):
-                    note = self._stop_quietly(entry.name, entry.title)
-                self.log("ok", f"✓ {entry.title} : désactivé" + (f" — {note}." if note else "."))
+                note = self._disable(entry, current)
             else:
                 saved = self.backup.get(entry.name)
                 if saved:
@@ -329,6 +325,44 @@ class Controller:
         self.refresh_one(entry.name)
         self.emit("backup", **self.backup_info())
         self.emit("done", name=entry.name, note=note)
+
+    def _disable(self, entry, current):
+        """Passe un service du catalogue en Désactivé (réglage d'origine sauvegardé avant) et l'arrête s'il tourne."""
+        note = None
+        if current["start"] != svc.DISABLED:
+            self.backup.remember(current)  # garde le réglage d'origine s'il est déjà sauvegardé
+            svc.set_start(entry.name, svc.DISABLED)
+        if current["state"] in ("running", "starting", "paused"):
+            note = self._stop_quietly(entry.name, entry.title)
+        self.log("ok", f"✓ {entry.title} : désactivé" + (f" — {note}." if note else "."))
+        return note
+
+    def task_disable_many(self, names, label):
+        """Désactive plusieurs services du catalogue : ceux que Windows a réactivés, ou ceux d'un état importé."""
+        todo = [self.entries[n.lower()] for n in names if n.lower() in self.entries and not is_protected(n)]
+        ok = failed = 0
+        if todo:
+            if not self.admin:
+                return self._denied("", "Droits administrateur requis.")
+            with self.job(label):
+                for index, entry in enumerate(todo, start=1):
+                    self.progress(index - 1, len(todo), entry.title)
+                    try:
+                        current = svc.query(entry.name)
+                    except OSError:
+                        current = None
+                    if not current or not current.get("readable") or current["start"] == svc.DISABLED:
+                        continue  # absent, illisible ou déjà désactivé : rien à faire
+                    try:
+                        self._disable(entry, current)
+                        ok += 1
+                    except svc.ServiceError as error:
+                        failed += 1
+                        self.log("error", f"✗ {entry.title} : {error.text}.")
+                self.progress(len(todo), len(todo), "Terminé")
+            self.refresh()
+        self.emit("backup", **self.backup_info())
+        self.emit("result", action="disable_many", ok=ok, failed=failed)
 
     # ------------------------------------------------------------------ démarrer / arrêter (tous les services)
     def task_control(self, name, action):
@@ -541,6 +575,51 @@ class Api:
 
     def open_services_console(self):
         os.startfile("services.msc")
+
+    def disable_many(self, names, reason="import"):
+        label = "Nouvelle désactivation des services…" if reason == "reactivated" else "Application de l'état importé…"
+        self._c.submit(self._c.task_disable_many, [str(n) for n in (names or [])], label)
+        return {"ok": True}
+
+    def import_state(self):
+        """Lit un état exporté et renvoie les services du catalogue qu'il désactive ; rien n'est appliqué ici."""
+        import webview  # dépendance d'interface, importée à la demande
+
+        c = self._c
+        result = c.window.create_file_dialog(
+            webview.FileDialog.OPEN,
+            directory=os.path.expanduser("~\\Documents"),
+            file_types=("Fichier JSON (*.json)", "Tous les fichiers (*.*)"),
+        )
+        if not result:
+            return {"ok": False, "cancelled": True}
+        path = result if isinstance(result, str) else result[0]
+        try:
+            states = partage.read_export(path)
+        except ValueError as error:
+            return {"ok": False, "error": str(error)}
+        todo, already, absent = [], 0, 0
+        for key, entry in c.entries.items():
+            if states.get(key) != svc.DISABLED or is_protected(entry.name):
+                continue
+            current = c.services.get(key)
+            if current is None:
+                absent += 1
+            elif current.get("start") == svc.DISABLED:
+                already += 1
+            else:
+                todo.append(entry.name)
+        return {"ok": True, "file": os.path.basename(path), "todo": todo, "already": already, "absent": absent}
+
+    def check_update(self):
+        result = miseajour.check(REPO, APP_VERSION)
+        if result["ok"]:
+            self._c.log("info", f"Recherche de mise à jour : dernière version publiée {result['latest']}.")
+        return result
+
+    def open_support(self):
+        webbrowser.open(SUPPORT_URL)
+        return {"ok": True}
 
     def open_site(self, url=None):
         webbrowser.open(url or SITE_URL)

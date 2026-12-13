@@ -4,13 +4,13 @@ Services Manager explique les services Windows simplement et permet de désactiv
 
 - Page publique : https://helloptimizer.fr/download/ServiceManager
 - Fiche détaillée : https://helloptimizer.fr/software/pack-details-2
-- Version publiée : [Release v4.0.0](https://github.com/HellOptimizer/services-manager/releases/tag/v4.0.0), exécutable identique à celui du site (voir `VERIFIER.md`)
+- Version publiée : [Release v4.1.0](https://github.com/HellOptimizer/services-manager/releases/tag/v4.1.0), exécutable identique à celui du site (voir `VERIFIER.md`)
 
 ## Utilisation
 
 | Méthode | Commande |
 |---|---|
-| Exécutable (recommandé) | `ServicesManager-4.0.0.exe` téléchargé sur le site, ou `dist\ServicesManager.exe` après `python build.py` : il demande lui-même les droits administrateur |
+| Exécutable (recommandé) | `ServicesManager-4.1.0.exe` téléchargé sur le site, ou `dist\ServicesManager.exe` après `python build.py` : il demande lui-même les droits administrateur |
 | Depuis les sources | `python ServicesManager.py` (relance automatique en administrateur) |
 | Sans élévation | `python ServicesManager.py --no-elevate` (mode limité : consultation seulement) |
 | Outils de développement | `python ServicesManager.py --no-elevate --debug` |
@@ -18,9 +18,11 @@ Services Manager explique les services Windows simplement et permet de désactiv
 - **Accueil** : l'état des services expliqués présents sur le PC et l'accès aux catégories.
 - **Services expliqués** (6 catégories, 44 services) : pour chacun, à quoi il sert, ce que vous perdez en le désactivant et dans quel cas c'est sans regret. Un interrupteur par service, avec une étiquette « Sans risque » ou « À vérifier » ; ces derniers demandent une confirmation.
 - **Tous les services** : la liste complète du PC, avec recherche et filtres (en cours, arrêtés, désactivés), pour démarrer, arrêter ou redémarrer un service sans changer son type de démarrage.
-- **Sauvegarde** : les services modifiés avec leur réglage d'origine, **Rétablir** service par service, **Tout rétablir**, un script `.cmd` de rétablissement utilisable sans le logiciel, l'export de l'état de tous les services en JSON et l'historique.
+- **Sauvegarde** : les services modifiés avec leur réglage d'origine, **Rétablir** service par service, **Tout rétablir**, un script `.cmd` de rétablissement utilisable sans le logiciel, l'export de l'état de tous les services en JSON et l'historique. **Importer** relit un état exporté (après une réinstallation de Windows ou sur un autre PC) et propose de désactiver les mêmes services expliqués ; les services « À vérifier » restent à cocher et les services protégés ne sont jamais touchés.
+- **Services réactivés sans vous** : si une mise à jour de Windows ou un autre logiciel remet en service un service que vous aviez désactivé, un bandeau le signale sur l'accueil et dans la sauvegarde, avec **Désactiver de nouveau**.
+- **À propos** : version, licence, liens, et **Rechercher une mise à jour**. La recherche n'a lieu que sur demande : une requête à l'API publique de GitHub, sans rien envoyer sur le PC.
 
-Il n'y a ni profil tout fait ni action groupée : vous décidez service par service.
+Il n'y a pas de profil tout fait : vous décidez service par service. Les deux seules actions groupées reprennent vos propres choix (un état que vous avez exporté, ou les services que vous aviez désactivés) et affichent la liste avant de modifier quoi que ce soit.
 
 ## Fonctionnement d'un interrupteur
 
@@ -39,6 +41,8 @@ Les services indispensables à Windows (RPC, journal d'événements, pare-feu, W
 | `smcore/catalog.py` | Les 44 services expliqués, leur niveau de prudence, leur réglage par défaut, et la liste des services protégés |
 | `smcore/backup.py` | Sauvegarde des réglages d'origine et script de rétablissement `.cmd` |
 | `smcore/system.py` | Droits administrateur, relance avec élévation, version et thème de Windows |
+| `smcore/partage.py` | Lecture d'un état exporté (« Exporter l'état ») pour l'importer |
+| `smcore/miseajour.py` | Recherche de mise à jour à la demande (dernière version publiée sur GitHub) |
 | `ui/` | Interface HTML/CSS/JS (même base que RegTweaker) |
 | `tools/make_logo.py`, `assets/` | Logo vectoriel et icône multi-tailles |
 | `tests/test_e2e.py` | Test réel en administrateur sur deux services inoffensifs, avec retour à l'état d'origine |

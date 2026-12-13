@@ -47,6 +47,8 @@ async function boot() {
   S.entries.forEach((e) => (S.byName[e.name.toLowerCase()] = e));
   S.history = st.history || [];
   S.lastSeq = S.history.reduce((m, e) => Math.max(m, e.seq || 0), 0);
+  S.app = st.app;
+  S.windows = `${st.windows} · build ${st.build}`;
   document.title = `${st.app.name} ${st.app.version}`;
   $("#brandSub").textContent = `${st.windows} · v${st.app.version}`;
   const pill = $("#adminPill");
@@ -57,6 +59,7 @@ async function boot() {
     pill.onclick = elevate;
   }
   $("#btnSite").onclick = () => api().open_site();
+  $("#btnSupport").onclick = () => api().open_support();
   $("#nav").addEventListener("click", (ev) => {
     const item = ev.target.closest("[data-page]");
     if (item) go(item.dataset.page);
@@ -158,6 +161,7 @@ function render(soft = false) {
   const body = cat ? pageCategory(cat) :
     S.page === "all" ? pageAll() :
     S.page === "backup" ? pageBackup() :
+    S.page === "about" ? pageAbout() :
     pageHome();
   const scroll = $("#content").scrollTop;
   $("#page").innerHTML = banners() + body;
@@ -171,7 +175,7 @@ function renderNav() {
     ["§", "Services expliqués"]
   ];
   for (const c of S.cats) items.push([c.id, c.short || c.name, c.icon]);
-  items.push(["§", "Outils"], ["all", "Tous les services", "i-list"], ["backup", "Sauvegarde", "i-shield"]);
+  items.push(["§", "Outils"], ["all", "Tous les services", "i-list"], ["backup", "Sauvegarde", "i-shield"], ["about", "À propos", "i-info"]);
   $("#nav").innerHTML = items.map(([id, name, ic]) => {
     if (id === "§") return `<div class="nav-section">${esc(name)}</div>`;
     let count = "";
@@ -185,9 +189,28 @@ function renderNav() {
   }).join("");
 }
 
+/* services désactivés avec Services Manager, puis remis en marche par Windows ou par un autre logiciel */
+function reactivated() {
+  if (!S.ready) return [];
+  return S.backup.entries.filter((b) => {
+    const s = S.services[b.name.toLowerCase()];
+    return s && !isDisabled(s);
+  });
+}
+
+function reactivatedBanner() {
+  const list = reactivated();
+  if (!list.length || !["home", "backup"].includes(S.page)) return "";
+  const n = list.length;
+  const names = list.slice(0, 4).map((b) => b.display).join(", ") + (n > 4 ? "…" : "");
+  return `<div class="banner warn">${icon("i-warning")}<div class="text"><b>${n} service${plural(n)} réactivé${plural(n)} sans vous</b>
+    <span>${esc(nb(`Vous ${n > 1 ? "les" : "l'"}aviez désactivé${plural(n)} ici ; une mise à jour de Windows ou un autre logiciel ${n > 1 ? "les a" : "l'a"} remis en service : ${names}.`))}</span></div>
+    <div class="actions"><button class="btn small primary" data-action="redisable" ${S.admin ? "" : "disabled"}>Désactiver de nouveau</button></div></div>`;
+}
+
 function banners() {
-  if (S.admin) return "";
-  return `<div class="banner danger">${icon("i-lock")}<div class="text"><b>Mode limité</b><span>Sans droits administrateur, vous pouvez consulter les services mais pas les modifier.</span></div>
+  if (S.admin) return reactivatedBanner();
+  return reactivatedBanner() + `<div class="banner danger">${icon("i-lock")}<div class="text"><b>Mode limité</b><span>Sans droits administrateur, vous pouvez consulter les services mais pas les modifier.</span></div>
     <div class="actions"><button class="btn small primary" data-action="elevate">Relancer en administrateur</button></div></div>`;
 }
 
@@ -380,13 +403,17 @@ function pageBackup() {
       <div class="text"><b>${n ? `${n} service${plural(n)} modifié${plural(n)}` : "Aucune modification en cours"}</b>
         <span>${n ? "Chaque réglage d'origine est conservé jusqu'à son rétablissement." : "Les services que vous désactiverez apparaîtront ici."}</span></div>
       <div class="actions"><button class="btn secondary small" data-action="script" ${n ? "" : "disabled"}>${icon("i-download")}Script de rétablissement</button>
-        <button class="btn ghost small" data-action="export">${icon("i-download")}Exporter l'état (.json)</button></div></div>`;
+        <button class="btn ghost small" data-action="export">${icon("i-download")}Exporter l'état (.json)</button></div></div>
+    <div class="section-title">Réinstallation ou autre PC</div><div class="group"><div class="row"><div class="row-main">
+      <div class="row-title">Reprendre un état exporté</div>
+      <div class="row-desc">Après une réinstallation de Windows, ou sur un autre PC, importez le fichier « Exporter l'état » : les services expliqués qu'il désactivait le sont de nouveau, avec leur réglage d'origine sauvegardé.</div></div>
+      <div class="row-side"><button class="btn small secondary" data-action="import" ${S.admin ? "" : "disabled"}>${icon("i-upload")}Importer</button></div></div></div>`;
   if (n) {
     html += `<div class="section-title">Services modifiés</div><div class="group">${entries.map((b) => {
       const s = S.services[b.name.toLowerCase()];
       const busy = S.busy.has(b.name.toLowerCase());
       return `<div class="row"><div class="row-main"><div class="row-title">${esc(b.display)}</div>
-        <div class="row-desc">D'origine : ${esc(b.label)}${b.running ? ", en cours d'exécution" : ""} · aujourd'hui : ${s ? esc(s.startLabel) : "absent"}</div></div>
+        <div class="row-desc">D'origine : ${esc(b.label)}${b.running ? ", en cours d'exécution" : ""} · aujourd'hui : ${s ? esc(s.startLabel) : "absent"}${s && !isDisabled(s) ? ` <span class="tag-warn">réactivé sans vous</span>` : ""}</div></div>
         <div class="row-side"><button class="btn secondary small" data-restore="${esc(b.name)}" ${busy || !S.admin ? "disabled" : ""}>${icon("i-undo")}Rétablir</button></div></div>`;
     }).join("")}</div>`;
     html +=
@@ -404,6 +431,71 @@ function pageBackup() {
       `<div class="row"><time>${esc(e.time)}</time><span class="${esc(e.level)}">${esc(e.text)}</span></div>`).join("")
       : `<div class="empty">Aucune action pour le moment.</div>`}</div>`;
   return html;
+}
+
+/* ---------------------------------------------------------------- à propos, mises à jour, soutien */
+function updateBlock() {
+  const u = S.update;
+  const date = (iso) => iso ? new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long",
+    year: "numeric" }) : "";
+  let title = "Mises à jour",
+    text = "Services Manager ne se connecte à Internet que si vous le demandez : la recherche interroge GitHub, sans rien envoyer sur votre PC.",
+    actions = `<button class="btn secondary" data-action="update-check">${icon("i-refresh")}Rechercher une mise à jour</button>`,
+    tone = "";
+  if (u && u.checking) {
+    title = "Recherche en cours…";
+    text = "Interrogation de GitHub.";
+    actions = `<span class="spin"></span>`;
+  } else if (u && !u.ok) {
+    title = "Recherche impossible";
+    text = u.error;
+    tone = " failed";
+    actions = `<button class="btn secondary" data-action="update-check">${icon("i-refresh")}Réessayer</button>`;
+  } else if (u && u.newer) {
+    title = `La version ${u.latest} est disponible`;
+    text = `Publiée le ${date(u.date)}. Vous utilisez la version ${S.app.version}. Téléchargez-la sur helloptimizer.fr : votre sauvegarde est conservée.`;
+    tone = " newer";
+    actions = `<button class="btn primary" data-action="update-get">${icon("i-download")}Télécharger</button>
+      ${u.release ? `<button class="btn ghost" data-action="update-notes">Nouveautés${icon("i-ext")}</button>` : ""}`;
+  } else if (u && u.ok) {
+    title = "Vous avez la dernière version";
+    text = u.latest === S.app.version && u.date ? `Services Manager ${S.app.version}, publiée le ${date(u.date)}.` :
+      `Services Manager ${S.app.version}. Dernière version publiée sur GitHub : ${u.latest}.`;
+    actions = `<button class="btn ghost" data-action="update-check">${icon("i-refresh")}Vérifier à nouveau</button>`;
+  }
+  return `<div class="update-row${tone}"><div><b>${esc(title)}</b><span>${esc(nb(text))}</span></div><div class="actions">${actions}</div></div>`;
+}
+
+function pageAbout() {
+  const a = S.app;
+  const links = [
+    ["Page de Services Manager", "Téléchargement, empreintes SHA-256 et historique des versions.", a.download],
+    ["Code source et versions publiées", "Sur GitHub, sous licence MIT : relisez les 44 services expliqués.", `https://github.com/${a.repo}/`],
+    ["Quels services désactiver ?", "Le guide de helloptimizer.fr, service par service.", "https://helloptimizer.fr/articles-list/services-windows-11-a-desactiver"],
+    ["Assistance", "Une question, un souci après une désactivation : écrivez-nous depuis le site.", "https://helloptimizer.fr/support"],
+  ];
+  return `<div class="page-head"><h1>À propos</h1><p>Les services de Windows expliqués, désactivés seulement si vous le décidez, toujours rétablissables.</p></div>
+    <section class="about-card">
+      <div class="about-id"><img src="logo.png" alt=""><div><h2>Services Manager</h2><span>par Hell Optimizer</span></div></div>
+      <dl class="about-facts">
+        <div><dt>Version</dt><dd>${esc(a.version)}</dd></div>
+        <div><dt>Système</dt><dd>${esc(S.windows)}</dd></div>
+        <div><dt>Licence</dt><dd>MIT, code ouvert</dd></div>
+        <div><dt>Prix</dt><dd>Gratuit, sans publicité</dd></div>
+      </dl>
+      ${updateBlock()}
+    </section>
+    <div class="section-title">Soutenir</div>
+    <section class="support-card"><div class="support-mark">${icon("i-heart")}</div>
+      <div class="support-text"><h2>Services Manager est gratuit et le restera</h2>
+        <p>${esc(nb("Pas de publicité, pas de version payante, aucune donnée collectée. Services Manager est développé par une seule personne, comme les guides de helloptimizer.fr. S'il vous a été utile, un don, même petit, aide à continuer."))}</p>
+        <div class="actions"><button class="btn primary" data-action="support">${icon("i-heart")}Faire un don</button>
+          <span class="support-ways">PayPal, carte bancaire ou soutien mensuel, sur helloptimizer.fr</span></div></div>
+    </section>
+    <div class="section-title">Liens</div>
+    <div class="group">${links.map(([title, desc, url]) => `<button class="row clickable" data-action="link" data-url="${esc(url)}">
+      <div class="row-main"><div class="row-title">${esc(title)}</div><div class="row-desc">${esc(nb(desc))}</div></div>
+      <div class="row-side">${icon("i-ext", "go")}</div></button>`).join("")}</div>`;
 }
 
 /* ================================================================ actions */
@@ -443,6 +535,13 @@ function onPageClick(ev) {
     script: exportScript,
     export: exportState,
     "restore-all": restoreAll,
+    redisable: redisableServices,
+    import: importState,
+    "update-check": checkUpdate,
+    "update-get": () => api().open_site(S.app.download),
+    "update-notes": () => S.update && S.update.release && api().open_site(S.update.release),
+    support: () => api().open_support(),
+    link: () => api().open_site(el.dataset.url),
   };
   const action = actions[el.dataset.action];
   if (action) action();
@@ -532,6 +631,60 @@ async function exportState() {
   else if (!res.cancelled) toast(res.error, "error");
 }
 
+async function redisableServices() {
+  const list = reactivated();
+  if (!list.length || !S.admin) return;
+  const choice = await modal({
+    icon: "i-shield",
+    title: `Désactiver de nouveau ${list.length} service${plural(list.length)} ?`,
+    body: `<p>Vous les aviez désactivés avec Services Manager :</p><ul>${list.map((b) => `<li>${esc(b.display)}</li>`).join("")}</ul>
+      <p class="modal-note">Leur réglage d'origine reste sauvegardé : « Rétablir » le remet à tout moment.</p>`,
+    actions: [["cancel", "Annuler", "ghost"], ["ok", "Désactiver", "primary"]]
+  });
+  if (choice === "ok") api().disable_many(list.map((b) => b.name), "reactivated");
+}
+
+async function importState() {
+  const res = await api().import_state();
+  if (!res.ok) {
+    if (!res.cancelled) toast(res.error, "error");
+    return;
+  }
+  const todo = res.todo.map((name) => S.byName[name.toLowerCase()]).filter(Boolean);
+  const safe = todo.filter((e) => e.level !== "careful");
+  const careful = todo.filter((e) => e.level === "careful");
+  const notes = [];
+  if (res.already) notes.push(`${res.already} déjà désactivé${plural(res.already)}`);
+  if (res.absent) notes.push(`${res.absent} absent${plural(res.absent)} de ce PC`);
+  const noteLine = notes.length ? `<p class="modal-note">Laissés de côté : ${esc(notes.join(" · "))}.</p>` : "";
+  if (!todo.length) {
+    await modal({ icon: "i-check", title: "Rien à changer",
+      body: `<p>Les services expliqués que « ${esc(res.file)} » désactivait le sont déjà sur ce PC.</p>${noteLine}`,
+      actions: [["ok", "Fermer", "primary"]] });
+    return;
+  }
+  const opt = careful.length ? `<label class="opt-check"><input type="checkbox" id="importCareful">
+      <span>Désactiver aussi ${careful.length > 1 ? `les ${careful.length} services` : "le service"} à manier avec précaution :
+      ${esc(careful.map((e) => e.title).join(", "))}. Relisez ce que vous perdez avant de cocher.</span></label>` : "";
+  const choice = await modal({
+    icon: "i-upload",
+    title: safe.length ? `Désactiver ${safe.length} service${plural(safe.length)} ?` : "Services à manier avec précaution",
+    body: `<p>D'après « ${esc(res.file)} » :</p>${safe.length ? `<ul>${safe.map((e) => `<li>${esc(e.title)}</li>`).join("")}</ul>` : ""}${opt}${noteLine}
+      <p class="modal-note">Le réglage d'origine de chaque service est sauvegardé avant la modification.</p>`,
+    actions: [["cancel", "Annuler", "ghost"], ["ok", "Désactiver", "primary"]]
+  });
+  if (choice !== "ok") return;
+  const names = safe.concat($("#importCareful")?.checked ? careful : []).map((e) => e.name);
+  if (names.length) api().disable_many(names, "import");
+}
+
+async function checkUpdate() {
+  S.update = { checking: true };
+  render();
+  S.update = await api().check_update();
+  render();
+}
+
 async function elevate() {
   const res = await api().relaunch_admin();
   if (!res.ok) toast(res.error, "error");
@@ -557,6 +710,13 @@ function onJob(e) {
 }
 
 function onResult(e) {
+  if (e.action === "disable_many") {
+    if (e.ok) toast(`${e.ok} service${plural(e.ok)} désactivé${plural(e.ok)}.`);
+    if (e.failed) toast(
+      `${e.failed} service${plural(e.failed)} n'${e.failed > 1 ? "ont" : "a"} pas pu être désactivé${plural(e.failed)} : voir l'historique.`,
+      "error");
+    if (!e.ok && !e.failed) toast("Rien à changer : ces services étaient déjà désactivés.", "info");
+  }
   if (e.action === "restore_all") {
     S.busy.clear();
     if (e.ok) toast(`${e.ok} service${plural(e.ok)} rétabli${plural(e.ok)}.`);
