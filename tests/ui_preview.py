@@ -60,6 +60,8 @@ window.pywebview = { api: {
   init: async () => JSON.parse(JSON.stringify(window.__init)),
   poll: async () => { const e = window.__events; window.__events = []; return e; },
   refresh: async () => ({ok: true}), set_enabled: async () => ({ok: true}), control: async () => ({ok: true}),
+  details: async (name) => ({ok: true, name, needs: [{name: "RpcSs", display: "Appel de procédure distante (RPC)", running: true}],
+    dependents: name === "Spooler" ? [{name: "Fax", display: "Télécopie", running: false}, {name: "PrintNotify", display: "Notifications d'imprimante", running: true}] : []}),
   restore: async () => ({ok: true}), restore_all: async () => ({ok: true}), open_site: async () => {},
   open_services_console: async () => {}, open_folder: async () => {}, export_state: async () => ({cancelled: true}),
   export_script: async () => ({cancelled: true}), relaunch_admin: async () => ({ok: false}),

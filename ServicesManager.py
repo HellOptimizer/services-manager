@@ -25,10 +25,11 @@ import webbrowser
 from datetime import datetime
 
 from smcore import APP_NAME, APP_VERSION, DOWNLOAD_URL, REPO, SITE_URL, SUPPORT_URL
-from smcore import miseajour, partage
+from smcore import materiel, memoire, miseajour, partage
 from smcore import services as svc
 from smcore.backup import BackupStore
 from smcore.catalog import CATEGORIES, ENTRIES, is_protected, public_entry
+from smcore.suivi import Suivi, is_session_copy
 from smcore.system import is_admin, light_theme, relaunch_as_admin, windows_build, windows_label
 
 DATA_FOLDER = "ServicesManager"
@@ -85,6 +86,9 @@ class Controller:
         self.backup = BackupStore(self.paths.backup_file)
         self.entries = {e.name.lower(): e for e in ENTRIES}
         self.services = {}
+        self.processes = {}  # numéro de processus : {"memory": octets, "names": services qu'il porte}
+        self.findings = {}  # matériel de ce PC en rapport avec les services expliqués
+        self.suivi = Suivi(self.paths.root)
         self.started = False
         self.window = None
         self.events = queue.Queue()
@@ -154,6 +158,7 @@ class Controller:
     # ------------------------------------------------------------------ état
     def public(self, row):
         name = row["name"]
+        process = self.processes.get(row.get("pid")) or {}
         return {
             "name": name,
             "display": row.get("display") or name,
@@ -172,7 +177,23 @@ class Controller:
             "protected": is_protected(name),
             "catalog": name.lower() in self.entries,
             "saved": name in self.backup.entries,
+            "pid": row.get("pid") or 0,
+            "memory": process.get("memory", 0),
+            "shared": [n for n in process.get("names", []) if n != name],
         }
+
+    def _measure(self, rows):
+        """Mémoire de chaque processus de service. Un processus partagé n'est compté qu'une fois."""
+        try:
+            sizes = memoire.by_pid()
+        except (OSError, AttributeError):
+            sizes = {}
+        found = {}
+        for row in rows:
+            pid = row.get("pid")
+            if pid and pid in sizes:
+                found.setdefault(pid, {"memory": sizes[pid], "names": []})["names"].append(row["name"])
+        return found
 
     def backup_info(self):
         entries = [
@@ -198,6 +219,8 @@ class Controller:
             "entries": [public_entry(e) for e in ENTRIES],
             "startLabels": {str(k): v for k, v in svc.START_LABELS.items()},
             "backup": self.backup_info(),
+            "findings": self.findings,
+            "suivi": self.suivi.public(),
             "history": list(self.history),
         }
 
@@ -208,7 +231,12 @@ class Controller:
         try:
             rows = svc.list_services()
             self.services = {r["name"].lower(): r for r in rows}
-            self.emit("services", items=[self.public(r) for r in rows])
+            self.processes = self._measure(rows)
+            self.emit(
+                "services",
+                items=[self.public(r) for r in rows],
+                memory=sum(p["memory"] for p in self.processes.values()),
+            )
         except OSError as error:
             self.log("error", f"Lecture des services impossible : {error}")
         finally:
@@ -221,8 +249,52 @@ class Controller:
             row = None
         if row:
             self.services[name.lower()] = row
+            self.processes = self._measure(self.services.values())
             self.emit("service", item=self.public(row))
+            self._follow(self.suivi.note, row)
         return row
+
+    def _follow(self, action, *args):
+        """Le relevé des changements est un confort : un disque plein ne doit jamais bloquer une modification."""
+        try:
+            return action(*args)
+        except OSError as error:
+            self.log("warn", f"Relevé des changements non enregistré : {error}")
+            return None
+
+    def _own_changes(self, names):
+        for name in names:
+            row = self.services.get(name.lower())
+            if row:
+                self._follow(self.suivi.note, row)
+
+    def survey(self):
+        """Matériel de ce PC (lecture seule, hors de la file de travail)."""
+        try:
+            self.findings = materiel.findings(materiel.survey())
+        except Exception as error:  # un relevé incomplet ne doit jamais empêcher de voir les services
+            self.log("warn", f"Relevé du matériel incomplet : {error!r}")
+        self.emit("findings", items=self.findings)
+
+    def dependents(self, name):
+        """Services qui ont besoin de celui-ci, directement ou par l'intermédiaire d'un autre, arrêtés compris. Calculé
+        depuis la liste complète : Windows ne répond pas à cette question pour les services les plus utilisés (RPC)."""
+        rows = [r for r in self.services.values() if not (r.get("user") and is_session_copy(r["name"]))]
+        found, queue_ = {}, [name.lower()]
+        while queue_:
+            wanted = queue_.pop()
+            for row in rows:
+                key = row["name"].lower()
+                if key not in found and wanted in (d.lower() for d in row.get("dependencies", [])):
+                    found[key] = row
+                    queue_.append(key)
+        return sorted(found.values(), key=lambda r: (r["state"] != "running", r["display"].casefold()))
+
+    def compare_with_last_visit(self):
+        found = self._follow(self.suivi.compare, list(self.services.values()), svc.start_label) or []
+        if found:
+            self.log("info", f"{len(found)} changement(s) dans les services depuis le dernier passage, hors de Services Manager.")
+        self.emit("suivi", **self.suivi.public())
 
     # ------------------------------------------------------------------ démarrage de l'application
     def task_init(self):
@@ -248,8 +320,12 @@ class Controller:
                     f"Sauvegarde illisible ({error}) : une nouvelle est créée"
                     + (f", l'ancienne est conservée ({archived})." if archived else "."),
                 )
+            self.suivi.load()
             self.refresh()
             self.emit("backup", **self.backup_info())
+            if self.services:  # une lecture impossible ne doit pas passer pour la disparition de tous les services
+                self.compare_with_last_visit()
+            threading.Thread(target=self.survey, daemon=True).start()
         finally:
             self.emit("ready")  # l'écran de démarrage ne reste jamais bloqué, même en cas d'erreur
 
@@ -361,6 +437,7 @@ class Controller:
                         self.log("error", f"✗ {entry.title} : {error.text}.")
                 self.progress(len(todo), len(todo), "Terminé")
             self.refresh()
+            self._own_changes(e.name for e in todo)
         self.emit("backup", **self.backup_info())
         self.emit("result", action="disable_many", ok=ok, failed=failed)
 
@@ -462,6 +539,7 @@ class Controller:
                         self.log("error", f"✗ {display} : {error.text}.")
                 self.progress(len(names), len(names), "Terminé")
             self.refresh()
+            self._own_changes(names)
         self.emit("backup", **self.backup_info())
         self.emit("result", action="restore_all", ok=ok, failed=failed)
 
@@ -487,6 +565,19 @@ class Api:
     def refresh(self):
         threading.Thread(target=self._c.refresh, daemon=True).start()
         return {"ok": True}
+
+    def details(self, name):
+        """Services qui dépendent de celui-ci, et noms affichés de ceux dont il dépend (à l'ouverture d'une fiche)."""
+        c = self._c
+        row = c.services.get(str(name).lower())
+        if row is None:
+            return {"ok": False}
+        needs = [c.services[d.lower()] for d in row.get("dependencies", []) if d.lower() in c.services]
+
+        def short(rows):
+            return [{"name": r["name"], "display": r["display"], "running": r["state"] == "running"} for r in rows]
+
+        return {"ok": True, "name": row["name"], "dependents": short(c.dependents(row["name"])), "needs": short(needs)}
 
     def set_enabled(self, name, enabled):
         self._c.submit(self._c.task_set_enabled, str(name), bool(enabled))
@@ -622,7 +713,9 @@ class Api:
         return {"ok": True}
 
     def open_site(self, url=None):
-        webbrowser.open(url or SITE_URL)
+        url = str(url or SITE_URL)
+        if url.startswith((SITE_URL, f"https://github.com/{REPO}/")):  # jamais d'adresse arbitraire
+            webbrowser.open(url)
 
     def relaunch_admin(self):
         c = self._c
@@ -661,7 +754,7 @@ def style_native_window(title: str, light: bool):
         for attribute in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE
             if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(dark), 4) == 0:
                 break
-        caption = ctypes.c_int(0x00F3F3F3 if light else 0x00191310)  # COLORREF 0x00BBGGRR
+        caption = ctypes.c_int(0x00FCFBF8 if light else 0x003A3215)  # COLORREF 0x00BBGGRR : la couleur du bandeau
         ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(caption), 4)
     except Exception:
         pass
@@ -690,7 +783,7 @@ def main(argv=None) -> int:
     controller = Controller(admin=is_admin())
     controller.file_log.info(f"Démarrage de {APP_NAME} {APP_VERSION} (administrateur : {controller.admin}).")
     light = light_theme()
-    width, height, x, y = 1240, 840, None, None
+    width, height, x, y = 1280, 860, None, None
     try:  # zone de travail de l'écran principal, par Win32 (webview.screens bloquerait la fenêtre)
         area = (ctypes.c_long * 4)()
         if ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, area, 0):  # SPI_GETWORKAREA
@@ -709,7 +802,7 @@ def main(argv=None) -> int:
         x=x,
         y=y,
         min_size=(980, 620),
-        background_color="#f3f3f3" if light else "#101319",
+        background_color="#e3ebea" if light else "#0e2529",
         text_select=False,
     )
     controller.window = window

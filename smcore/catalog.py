@@ -166,6 +166,8 @@ ENTRIES = [
         "Met à jour les cartes téléchargées dans l'application Cartes.",
         "Les cartes hors connexion ne se mettent plus à jour.",
         "vous n'avez pas téléchargé de cartes hors connexion.",
+        default=AUTO,
+        delayed=True,
     ),
     Entry(
         "wisvc",
@@ -306,7 +308,6 @@ ENTRIES = [
         "Les scanners et les imprimantes multifonctions ne peuvent plus numériser.",
         "vous n'avez ni scanner ni imprimante multifonction.",
         CAREFUL,
-        default=AUTO,
     ),
     # ------------------------------------------------------------------ matériel et périphériques
     Entry(
@@ -409,8 +410,9 @@ ENTRIES = [
         "upkeep",
         "Préchargement des applications (SysMain)",
         "Garde en mémoire les applications que vous utilisez souvent pour qu'elles démarrent plus vite.",
-        "Sur SSD, l'effet est faible. Sur disque dur, les applications démarrent plus lentement.",
-        "votre disque système est un SSD et une activité disque continue vous gêne.",
+        "Sur SSD, l'effet est faible. Sur disque dur, les applications démarrent plus lentement. La compression de "
+        "la mémoire en dépend aussi : gardez-le si le PC a peu de mémoire vive.",
+        "votre disque système est un SSD, la mémoire ne manque pas et une activité disque continue vous gêne.",
         CAREFUL,
         default=AUTO,
     ),
@@ -493,6 +495,7 @@ PROTECTED = {
     "SecurityHealthService",
     "SENS",
     "ShellHWDetection",
+    "sppsvc",
     "StateRepository",
     "SystemEventsBroker",
     "Themes",

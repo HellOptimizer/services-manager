@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Génère le logo Services Manager (SVG vectoriel -> PNG/ICO) avec Chromium (Playwright).
 
-Concept : un engrenage (un service Windows, une pièce du moteur) dont le centre porte le symbole marche/arrêt
-(démarrer, arrêter, désactiver). Même famille que RegTweaker : tuile graphite, tracé or, sans texte, lisible en 16 px.
+Concept « la carte » : des blocs de tailles différentes, comme les services sur la carte de la mémoire de l'accueil. Le
+plus grand est ambre et porte le symbole marche/arrêt : c'est celui sur lequel vous pouvez agir.
+Aplats seulement (ni dégradé ni halo). Variante simplifiée sous 48 px (trois blocs) pour rester lisible en 16 px.
 Sorties : assets/logo/*.svg, assets/services_manager_logo.png (512), assets/services_manager_logo_1024.png,
-assets/services_manager.ico (16 → 256 px, variante simplifiée pour les petites tailles), assets/logo/planche.png.
+assets/services_manager.ico (16 à 256 px), ui/logo.png, assets/logo/planche.png.
 """
 import io
 import math
@@ -17,79 +18,33 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
 LOGO_DIR = ASSETS / "logo"
 
-DEFS = """
-<defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#232c42"/><stop offset=".55" stop-color="#121725"/><stop offset="1" stop-color="#07090f"/>
-  </linearGradient>
-  <radialGradient id="halo" cx=".5" cy=".45" r=".55">
-    <stop offset="0" stop-color="#f3c96b" stop-opacity=".30"/><stop offset="1" stop-color="#f3c96b" stop-opacity="0"/>
-  </radialGradient>
-  <linearGradient id="gold" x1="0" y1="0" x2=".35" y2="1">
-    <stop offset="0" stop-color="#fff0c2"/><stop offset=".38" stop-color="#f2c45f"/><stop offset="1" stop-color="#b9781f"/>
-  </linearGradient>
-  <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#f2c45f" stop-opacity=".16"/><stop offset="1" stop-color="#f2c45f" stop-opacity=".02"/>
-  </linearGradient>
-  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#ffffff" stop-opacity=".10"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
-  </linearGradient>
-  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-    <feGaussianBlur stdDeviation="18" result="b"/>
-    <feColorMatrix in="b" type="matrix" values="0 0 0 0 .95  0 0 0 0 .72  0 0 0 0 .3  0 0 0 .55 0"/>
-    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-  </filter>
-</defs>"""
+TILE, EDGE = "#12303a", "#2f5b64"  # bleu pétrole, filet
+AMBER, INK = "#f4b740", "#261800"
+BLOCKS = ("#5f9aa0", "#3f7780", "#4c868e", "#2c5b65")
 
 
-def gear_path(cx, cy, r_out, r_in, teeth, tooth_frac=0.42, tip_frac=0.30):
-    """Contour d'engrenage : dents trapézoïdales régulières."""
-    pts = []
-    step = 2 * math.pi / teeth
-    for i in range(teeth):
-        a = i * step - math.pi / 2
-        base_half, tip_half = step * tooth_frac / 2, step * tip_frac / 2
-        for angle, radius in (
-            (a - base_half, r_in),
-            (a - tip_half, r_out),
-            (a + tip_half, r_out),
-            (a + base_half, r_in),
-        ):
-            pts.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
-    return "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts) + " Z"
+def block(x, y, w, h, fill, radius):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{fill}"/>'
 
 
-def power(cx, cy, r, gap_deg, stem_top, stem_bottom, width):
-    g = math.radians(gap_deg)
-    x1, y1 = cx + r * math.sin(g), cy - r * math.cos(g)
-    x2, y2 = cx - r * math.sin(g), cy - r * math.cos(g)
-    return (
-        f'<path d="M{x1:.1f} {y1:.1f} A{r} {r} 0 1 1 {x2:.1f} {y2:.1f}" fill="none" stroke="url(#gold)" '
-        f'stroke-width="{width}" stroke-linecap="round"/>'
-        # tige en rectangle arrondi : un dégradé ne s'applique pas à une ligne verticale (boîte de largeur nulle)
-        f'<rect x="{cx - width / 2}" y="{stem_top - width / 2}" width="{width}" height="{stem_bottom - stem_top + width}" '
-        f'rx="{width / 2}" fill="url(#gold)"/>'
-    )
+def power(cx, cy, r, width):
+    """Symbole marche/arrêt : un cercle ouvert en haut et une tige."""
+    gap = math.radians(36)
+    dx, dy = r * math.sin(gap), r * math.cos(gap)
+    return (f'<path d="M{cx + dx:.1f} {cy - dy:.1f}A{r} {r} 0 1 1 {cx - dx:.1f} {cy - dy:.1f}M{cx} {cy - r * 1.28:.1f}V{cy - r * .1:.1f}" '
+            f'fill="none" stroke="{INK}" stroke-width="{width}" stroke-linecap="round"/>')
 
 
 def logo_svg(small=False) -> str:
-    if small:  # 16–32 px : moins de dents, traits plus épais
-        gear = gear_path(512, 520, 372, 300, 8, 0.46, 0.32)
-        stroke, sym = 64, power(512, 528, 112, 34, 362, 512, 64)
+    tile = f'<rect x="56" y="56" width="912" height="912" rx="196" fill="{TILE}" stroke="{EDGE}" stroke-width="8"/>'
+    if small:
+        body = (block(184, 184, 440, 440, AMBER, 64) + block(676, 184, 164, 440, BLOCKS[0], 56)
+                + block(184, 676, 656, 164, BLOCKS[1], 56) + power(404, 420, 116, 68))
     else:
-        gear = gear_path(512, 520, 360, 300, 10, 0.44, 0.30)
-        stroke, sym = 40, power(512, 530, 118, 32, 366, 512, 40)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-{DEFS}
-<rect x="40" y="40" width="944" height="944" rx="232" fill="url(#bg)"/>
-<rect x="40" y="40" width="944" height="944" rx="232" fill="url(#halo)"/>
-<rect x="40" y="40" width="944" height="944" rx="232" fill="url(#gloss)"/>
-<rect x="41.5" y="41.5" width="941" height="941" rx="230.5" fill="none" stroke="#ffffff" stroke-opacity=".09" stroke-width="3"/>
-<g filter="url(#glow)">
-  <path d="{gear}" fill="url(#goldFill)" stroke="url(#gold)" stroke-width="{stroke}" stroke-linejoin="round"/>
-</g>
-{sym}
-</svg>"""
+        body = (block(196, 196, 400, 400, AMBER, 56) + block(632, 196, 196, 236, BLOCKS[0], 44)
+                + block(632, 468, 196, 128, BLOCKS[3], 40) + block(196, 632, 236, 196, BLOCKS[1], 44)
+                + block(468, 632, 360, 196, BLOCKS[2], 44) + power(396, 412, 102, 44))
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">{tile}{body}</svg>'
 
 
 def render(page, svg: str, size: int) -> Image.Image:
@@ -110,20 +65,21 @@ def main():
         browser = p.chromium.launch()
         page = browser.new_page()
         big = render(page, full, 1024)
-        tiny = {s: render(page, small, s * 4).resize((s, s), Image.LANCZOS) for s in (16, 20, 24, 32)}
+        tiny = {s: render(page, small, s * 4).resize((s, s), Image.LANCZOS) for s in (16, 20, 24, 32, 40)}
         browser.close()
     big.save(ASSETS / "services_manager_logo_1024.png")
     big.resize((512, 512), Image.LANCZOS).save(ASSETS / "services_manager_logo.png")
+    big.resize((512, 512), Image.LANCZOS).save(ROOT / "ui" / "logo.png")
     sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
     frames = [tiny[s] if s in tiny else big.resize((s, s), Image.LANCZOS) for s in sizes]
     frames[-1].save(ASSETS / "services_manager.ico", sizes=[(s, s) for s in sizes], append_images=frames[:-1])
-    sheet = Image.new("RGBA", (1100, 420), (236, 233, 226, 255))
-    sheet.paste(Image.new("RGBA", (1100, 210), (13, 16, 22, 255)), (0, 210))
+    sheet = Image.new("RGBA", (1100, 520), (227, 235, 234, 255))
+    sheet.paste(Image.new("RGBA", (1100, 260), (14, 37, 41, 255)), (0, 260))
     x = 20
     for s in (256, 128, 64, 48, 32, 24, 16):
         icon = frames[sizes.index(s)]
-        for row in (0, 210):
-            sheet.alpha_composite(icon, (x, row + (210 - s) // 2))
+        for row in (0, 260):
+            sheet.alpha_composite(icon, (x, row + (260 - s) // 2))
         x += s + 30
     sheet.save(LOGO_DIR / "planche.png")
     print("Logo généré :", ASSETS / "services_manager_logo.png")
